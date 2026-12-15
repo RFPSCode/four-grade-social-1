@@ -1323,7 +1323,7 @@ const Puppet = (() => {
      r = t + "|" + JSON.stringify(o || {}) + "|" + (n || 0),
      u = "kid" === i.size ? 0.84 : "teen" === i.size ? 0.94 : 1.04;
     if (window.Models3D && Models3D.hasChar(t)) {
-     const mH = ("yan" === t ? 0.88 : "li" === t ? 0.72 : 1.28) * u,
+     const mH = "yan" === t ? 0.86 : "li" === t ? 0.72 : ("kid" === i.size ? 1.18 : "teen" === i.size ? 1.26 : 1.35),
       built = Models3D.buildChar(t, mH),
       g = new THREE.Group(),
       N = new THREE.Mesh(new THREE.BoxGeometry(0.7, built.h, 0.6), new THREE.MeshBasicMaterial({ visible: !1 }));
@@ -1619,19 +1619,26 @@ const Puppet = (() => {
       ((r.xr.rotation.y = -r.yaw),
       r.xr.position.set(0.42 * Math.sin(-r.yaw), r.xr.position.y, 0.42 * Math.cos(-r.yaw))));
     const p = 9.5 * a,
-     h = s ? Math.sin(p) : 0;
+     h = s ? Math.sin(p) : 0,
+     ph = 1.73 * (t.id || 0),
+     br = Math.sin(2.4 * o + ph);
     (l.legs.forEach((t, e) => {
      t.rotation.x = (e ? -1 : 1) * h * 0.55;
     }),
      l.arms.forEach((t, e) => {
-      ((t.rotation.x = (e ? 1 : -1) * h * 0.5), (t.rotation.z = 0));
+      ((t.rotation.x = (e ? 1 : -1) * h * 0.5 + (s ? 0 : 0.03 * Math.sin(2.4 * o + ph + (e ? 0.8 : 0)))),
+       (t.rotation.z = s ? 0 : (e ? -1 : 1) * (0.04 + 0.02 * br)));
      }),
      l.body &&
-      ((l.body.position.y = s ? 0.025 * Math.abs(Math.sin(p)) : 0),
-      (l.body.rotation.x = 0),
-      (l.body.rotation.z = 0),
-      (l.body.position.z = 0)),
-     l.head && ((l.head.rotation.z = s ? 0 : 0.03 * Math.sin(1.3 * o + t.id)), (l.head.rotation.x = 0)),
+      ((l.body.position.y = s ? 0.028 * Math.abs(h) : 0),
+      (l.body.rotation.x = s ? 0.06 : 0),
+      (l.body.rotation.z = s ? 0.045 * h : 0),
+      (l.body.position.z = 0),
+      l.body.scale && (!s && !n ? l.body.scale.set(1 - 0.008 * br, 1 + 0.015 * br, 1 + 0.008 * br) : l.body.scale.set(1, 1, 1))),
+     l.head &&
+      ((l.head.rotation.z = s ? -0.02 * h : 0.035 * Math.sin(1.25 * o + ph)),
+      (l.head.rotation.y = s || n ? 0 : 0.085 * Math.sin(0.75 * o + ph)),
+      (l.head.rotation.x = s ? 0 : 0.025 * Math.sin(2.4 * o + ph - 0.6))),
      l.cape && (l.cape.rotation.x = s ? 0.25 + 0.15 * Math.abs(h) : 0.05 + 0.03 * Math.sin(1.5 * o)),
      l.wings &&
       l.wings.forEach((t, e) => {

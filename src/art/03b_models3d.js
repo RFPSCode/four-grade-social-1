@@ -9,20 +9,67 @@ const Models3D = (() => {
     li: "li",
     grandma: "grandma",
     farmer: "farmer",
-    oldfarmer: "farmer",
+    oldfarmer: "oldfarmer",
     pastor: "pastor",
     soup: "soup",
     bunun: "bunun",
     tao: "tao",
     keeper: "keeper",
     librarian: "librarian",
+    paiwan: "paiwan",
+    tsou: "tsou",
+    temple: "temple",
+    tribeman: "tribeman",
+    churchlady: "churchlady",
+    boatman: "boatman",
+    cloth: "cloth",
+    craft: "craft",
+    basket: "basket",
+    teacher: "teacher",
+    teacher3: "teacher3",
+    teacher5: "teacher5",
+    rukai: "rukai",
+    tangyuan: "tangyuan",
+    nurse: "nurse",
+    police: "police",
+    monument: "monument",
+    foreign: "foreign",
+    vendor: "vendor",
+    vendor5: "vendor5",
+    shop: "vendor",
+    kid: "kid",
   };
   const MON_MAP = {
+    // Bosses
     statue: "statue",
     giant: "giant",
     beast: "beast",
     shadow: "shadow",
     ji: "ji",
+    // Small monsters & elites (all 16 + fog0 alias)
+    fog0: "blamefog",
+    blamefog: "blamefog",
+    ashcrow: "ashcrow",
+    muteowl: "muteowl",
+    wallfog: "wallfog",
+    crane: "crane",
+    dozer: "dozer",
+    noonfog: "noonfog",
+    glaremoth: "glaremoth",
+    sundial: "sundial",
+    samefog: "samefog",
+    dimlantern: "dimlantern",
+    greymoon: "greymoon",
+    forgetfog: "forgetfog",
+    stopgear: "stopgear",
+    pendulum: "pendulum",
+    residue: "residue",
+    // Chapter 1-5 overworld myth monsters (30 total)
+    m1a: "m1a", m1b: "m1b", m1c: "m1c", m1d: "m1d", m1e: "m1e", m1f: "m1f",
+    m2a: "m2a", m2b: "m2b", m2c: "m2c", m2d: "m2d", m2e: "m2e", m2f: "m2f",
+    m3a: "m3a", m3b: "m3b", m3c: "m3c", m3d: "m3d", m3e: "m3e", m3f: "m3f",
+    m4a: "m4a", m4b: "m4b", m4c: "m4c", m4d: "m4d", m4e: "m4e", m4f: "m4f",
+    m5a: "m5a", m5b: "m5b", m5c: "m5c", m5d: "m5d", m5e: "m5e", m5f: "m5f",
   };
   const BLDG_MAP = {
     clock: "b_clock_tower",
@@ -35,6 +82,36 @@ const Models3D = (() => {
 
   const CACHE = {};
   let loadPromise = null;
+
+  // Shared smooth 64x1 watercolor ramp for commercial Switch/Ghibli cel-shading
+  const toonGrad = (() => {
+    const w = 64;
+    const data = new Uint8Array(w * 4);
+    const ss = (a, b, x) => {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    for (let i = 0; i < w; i++) {
+      const x = i / (w - 1);
+      let v = 0.64;
+      if (x < 0.25) v = 0.64 + 0.08 * ss(0.0, 0.25, x);
+      else if (x < 0.55) v = 0.72 + 0.14 * ss(0.25, 0.55, x);
+      else if (x < 0.85) v = 0.86 + 0.08 * ss(0.55, 0.85, x);
+      else v = 0.94 + 0.04 * ss(0.85, 1.0, x);
+      const byte = Math.min(250, Math.round(v * 255));
+      data[i * 4] = byte;
+      data[i * 4 + 1] = byte;
+      data[i * 4 + 2] = byte;
+      data[i * 4 + 3] = 255;
+    }
+    const tex = new THREE.DataTexture(data, w, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    tex.userData.keep = 1;
+    return tex;
+  })();
 
   const COMP_CNT = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
   const COMP_ARR = {
@@ -55,7 +132,7 @@ const Models3D = (() => {
     const bpe = Typed.BYTES_PER_ELEMENT;
     const stride = bv.byteStride || itemSize * bpe;
     const start = (bv.byteOffset || 0) + (acc.byteOffset || 0);
-    const out = acc.componentType === 5125 || acc.componentType === 5123 ? new Uint32Array(acc.count * itemSize) : new Float32Array(acc.count * itemSize);
+    const out = !acc.normalized && (acc.componentType === 5125 || acc.componentType === 5123) ? new Uint32Array(acc.count * itemSize) : new Float32Array(acc.count * itemSize);
     const dv = new DataView(bin);
     const normDiv = acc.normalized ? COMP_NORM_DIV[acc.componentType] || 1 : 0;
 
@@ -148,7 +225,7 @@ const Models3D = (() => {
       (gltf.textures || []).map((_, idx) => decodeTexture(gltf, bin, idx))
     );
 
-    // Build materials (MeshLambertMaterial matched to game HD-2D lighting)
+    // Build materials (MeshPhongMaterial for subtle soft highlights on eyes, hair, leather & metals)
     const materials = (gltf.materials || []).map((m) => {
       const pbr = m.pbrMetallicRoughness || {};
       const bcf = pbr.baseColorFactor || [1, 1, 1, 1];
@@ -159,6 +236,7 @@ const Models3D = (() => {
       const opts = {
         color: new THREE.Color().setRGB(bcf[0], bcf[1], bcf[2]),
         emissive: new THREE.Color().setRGB(ef[0], ef[1], ef[2]),
+        gradientMap: toonGrad,
         side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
       };
       if (map) opts.map = map;
@@ -169,11 +247,11 @@ const Models3D = (() => {
         opts.transparent = true;
         opts.opacity = bcf[3];
       }
-      const mat = new THREE.MeshLambertMaterial(opts);
+      const mat = new THREE.MeshToonMaterial(opts);
       mat.userData.keep = 1;
       return mat;
     });
-    const fallbackMat = new THREE.MeshLambertMaterial({ color: 0xd8d0c4 });
+    const fallbackMat = new THREE.MeshToonMaterial({ color: 0xd8d0c4, gradientMap: toonGrad });
     fallbackMat.userData.keep = 1;
 
     // Build meshes (array of THREE.Object3D groups/meshes)

@@ -3336,20 +3336,67 @@ const Models3D = (() => {
     li: "li",
     grandma: "grandma",
     farmer: "farmer",
-    oldfarmer: "farmer",
+    oldfarmer: "oldfarmer",
     pastor: "pastor",
     soup: "soup",
     bunun: "bunun",
     tao: "tao",
     keeper: "keeper",
     librarian: "librarian",
+    paiwan: "paiwan",
+    tsou: "tsou",
+    temple: "temple",
+    tribeman: "tribeman",
+    churchlady: "churchlady",
+    boatman: "boatman",
+    cloth: "cloth",
+    craft: "craft",
+    basket: "basket",
+    teacher: "teacher",
+    teacher3: "teacher3",
+    teacher5: "teacher5",
+    rukai: "rukai",
+    tangyuan: "tangyuan",
+    nurse: "nurse",
+    police: "police",
+    monument: "monument",
+    foreign: "foreign",
+    vendor: "vendor",
+    vendor5: "vendor5",
+    shop: "vendor",
+    kid: "kid",
   };
   const MON_MAP = {
+    // Bosses
     statue: "statue",
     giant: "giant",
     beast: "beast",
     shadow: "shadow",
     ji: "ji",
+    // Small monsters & elites (all 16 + fog0 alias)
+    fog0: "blamefog",
+    blamefog: "blamefog",
+    ashcrow: "ashcrow",
+    muteowl: "muteowl",
+    wallfog: "wallfog",
+    crane: "crane",
+    dozer: "dozer",
+    noonfog: "noonfog",
+    glaremoth: "glaremoth",
+    sundial: "sundial",
+    samefog: "samefog",
+    dimlantern: "dimlantern",
+    greymoon: "greymoon",
+    forgetfog: "forgetfog",
+    stopgear: "stopgear",
+    pendulum: "pendulum",
+    residue: "residue",
+    // Chapter 1-5 overworld myth monsters (30 total)
+    m1a: "m1a", m1b: "m1b", m1c: "m1c", m1d: "m1d", m1e: "m1e", m1f: "m1f",
+    m2a: "m2a", m2b: "m2b", m2c: "m2c", m2d: "m2d", m2e: "m2e", m2f: "m2f",
+    m3a: "m3a", m3b: "m3b", m3c: "m3c", m3d: "m3d", m3e: "m3e", m3f: "m3f",
+    m4a: "m4a", m4b: "m4b", m4c: "m4c", m4d: "m4d", m4e: "m4e", m4f: "m4f",
+    m5a: "m5a", m5b: "m5b", m5c: "m5c", m5d: "m5d", m5e: "m5e", m5f: "m5f",
   };
   const BLDG_MAP = {
     clock: "b_clock_tower",
@@ -3362,6 +3409,36 @@ const Models3D = (() => {
 
   const CACHE = {};
   let loadPromise = null;
+
+  // Shared smooth 64x1 watercolor ramp for commercial Switch/Ghibli cel-shading
+  const toonGrad = (() => {
+    const w = 64;
+    const data = new Uint8Array(w * 4);
+    const ss = (a, b, x) => {
+      const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+      return t * t * (3 - 2 * t);
+    };
+    for (let i = 0; i < w; i++) {
+      const x = i / (w - 1);
+      let v = 0.64;
+      if (x < 0.25) v = 0.64 + 0.08 * ss(0.0, 0.25, x);
+      else if (x < 0.55) v = 0.72 + 0.14 * ss(0.25, 0.55, x);
+      else if (x < 0.85) v = 0.86 + 0.08 * ss(0.55, 0.85, x);
+      else v = 0.94 + 0.04 * ss(0.85, 1.0, x);
+      const byte = Math.min(250, Math.round(v * 255));
+      data[i * 4] = byte;
+      data[i * 4 + 1] = byte;
+      data[i * 4 + 2] = byte;
+      data[i * 4 + 3] = 255;
+    }
+    const tex = new THREE.DataTexture(data, w, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    tex.userData.keep = 1;
+    return tex;
+  })();
 
   const COMP_CNT = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 };
   const COMP_ARR = {
@@ -3382,7 +3459,7 @@ const Models3D = (() => {
     const bpe = Typed.BYTES_PER_ELEMENT;
     const stride = bv.byteStride || itemSize * bpe;
     const start = (bv.byteOffset || 0) + (acc.byteOffset || 0);
-    const out = acc.componentType === 5125 || acc.componentType === 5123 ? new Uint32Array(acc.count * itemSize) : new Float32Array(acc.count * itemSize);
+    const out = !acc.normalized && (acc.componentType === 5125 || acc.componentType === 5123) ? new Uint32Array(acc.count * itemSize) : new Float32Array(acc.count * itemSize);
     const dv = new DataView(bin);
     const normDiv = acc.normalized ? COMP_NORM_DIV[acc.componentType] || 1 : 0;
 
@@ -3475,7 +3552,7 @@ const Models3D = (() => {
       (gltf.textures || []).map((_, idx) => decodeTexture(gltf, bin, idx))
     );
 
-    // Build materials (MeshLambertMaterial matched to game HD-2D lighting)
+    // Build materials (MeshPhongMaterial for subtle soft highlights on eyes, hair, leather & metals)
     const materials = (gltf.materials || []).map((m) => {
       const pbr = m.pbrMetallicRoughness || {};
       const bcf = pbr.baseColorFactor || [1, 1, 1, 1];
@@ -3486,6 +3563,7 @@ const Models3D = (() => {
       const opts = {
         color: new THREE.Color().setRGB(bcf[0], bcf[1], bcf[2]),
         emissive: new THREE.Color().setRGB(ef[0], ef[1], ef[2]),
+        gradientMap: toonGrad,
         side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
       };
       if (map) opts.map = map;
@@ -3496,11 +3574,11 @@ const Models3D = (() => {
         opts.transparent = true;
         opts.opacity = bcf[3];
       }
-      const mat = new THREE.MeshLambertMaterial(opts);
+      const mat = new THREE.MeshToonMaterial(opts);
       mat.userData.keep = 1;
       return mat;
     });
-    const fallbackMat = new THREE.MeshLambertMaterial({ color: 0xd8d0c4 });
+    const fallbackMat = new THREE.MeshToonMaterial({ color: 0xd8d0c4, gradientMap: toonGrad });
     fallbackMat.userData.keep = 1;
 
     // Build meshes (array of THREE.Object3D groups/meshes)
@@ -5011,7 +5089,7 @@ const Puppet = (() => {
      r = t + "|" + JSON.stringify(o || {}) + "|" + (n || 0),
      u = "kid" === i.size ? 0.84 : "teen" === i.size ? 0.94 : 1.04;
     if (window.Models3D && Models3D.hasChar(t)) {
-     const mH = ("yan" === t ? 0.88 : "li" === t ? 0.72 : 1.28) * u,
+     const mH = "yan" === t ? 0.86 : "li" === t ? 0.72 : ("kid" === i.size ? 1.18 : "teen" === i.size ? 1.26 : 1.35),
       built = Models3D.buildChar(t, mH),
       g = new THREE.Group(),
       N = new THREE.Mesh(new THREE.BoxGeometry(0.7, built.h, 0.6), new THREE.MeshBasicMaterial({ visible: !1 }));
@@ -5307,19 +5385,26 @@ const Puppet = (() => {
       ((r.xr.rotation.y = -r.yaw),
       r.xr.position.set(0.42 * Math.sin(-r.yaw), r.xr.position.y, 0.42 * Math.cos(-r.yaw))));
     const p = 9.5 * a,
-     h = s ? Math.sin(p) : 0;
+     h = s ? Math.sin(p) : 0,
+     ph = 1.73 * (t.id || 0),
+     br = Math.sin(2.4 * o + ph);
     (l.legs.forEach((t, e) => {
      t.rotation.x = (e ? -1 : 1) * h * 0.55;
     }),
      l.arms.forEach((t, e) => {
-      ((t.rotation.x = (e ? 1 : -1) * h * 0.5), (t.rotation.z = 0));
+      ((t.rotation.x = (e ? 1 : -1) * h * 0.5 + (s ? 0 : 0.03 * Math.sin(2.4 * o + ph + (e ? 0.8 : 0)))),
+       (t.rotation.z = s ? 0 : (e ? -1 : 1) * (0.04 + 0.02 * br)));
      }),
      l.body &&
-      ((l.body.position.y = s ? 0.025 * Math.abs(Math.sin(p)) : 0),
-      (l.body.rotation.x = 0),
-      (l.body.rotation.z = 0),
-      (l.body.position.z = 0)),
-     l.head && ((l.head.rotation.z = s ? 0 : 0.03 * Math.sin(1.3 * o + t.id)), (l.head.rotation.x = 0)),
+      ((l.body.position.y = s ? 0.028 * Math.abs(h) : 0),
+      (l.body.rotation.x = s ? 0.06 : 0),
+      (l.body.rotation.z = s ? 0.045 * h : 0),
+      (l.body.position.z = 0),
+      l.body.scale && (!s && !n ? l.body.scale.set(1 - 0.008 * br, 1 + 0.015 * br, 1 + 0.008 * br) : l.body.scale.set(1, 1, 1))),
+     l.head &&
+      ((l.head.rotation.z = s ? -0.02 * h : 0.035 * Math.sin(1.25 * o + ph)),
+      (l.head.rotation.y = s || n ? 0 : 0.085 * Math.sin(0.75 * o + ph)),
+      (l.head.rotation.x = s ? 0 : 0.025 * Math.sin(2.4 * o + ph - 0.6))),
      l.cape && (l.cape.rotation.x = s ? 0.25 + 0.15 * Math.abs(h) : 0.05 + 0.03 * Math.sin(1.5 * o)),
      l.wings &&
       l.wings.forEach((t, e) => {
@@ -6953,8 +7038,11 @@ const MonModel = (() => {
      l = Math.max(0.6, i.max.x - i.min.x),
      c = (0.82 * e) / Math.max(r, 0.85 * l);
     (n.scale.setScalar(c), n.position.set((-(i.min.x + i.max.x) / 2) * c, -i.min.y * c, (-(i.min.z + i.max.z) / 2) * c));
-    const d = [];
+    const d = [],
+     parts = {};
     n.traverse((t) => {
+     const nm = (t.name || "").toLowerCase();
+     if ("wingl" === nm || "wingr" === nm || "gearspin" === nm || "pendulumbob" === nm) parts[nm] = t;
      t.isMesh &&
       ((t.material = t.material.clone()),
       (t.material.userData.keep = 0),
@@ -6971,6 +7059,7 @@ const MonModel = (() => {
      pivot: o,
      card: f,
      mats: d,
+     parts: parts,
      sz: e,
      front: l * c * 0.32,
      h: r * c,
@@ -7005,6 +7094,13 @@ const MonModel = (() => {
     const o = t.userData.mon;
     if (!o) return;
     const n = 1.7 * t.id;
+    if (o.parts) {
+     const w = Math.sin(5.2 * e + n);
+     (o.parts.wingl && (o.parts.wingl.rotation.z = -(0.18 + 0.34 * w)),
+      o.parts.wingr && (o.parts.wingr.rotation.z = 0.18 + 0.34 * w),
+      o.parts.gearspin && (o.parts.gearspin.rotation.z = 1.4 * e + n),
+      o.parts.pendulumbob && (o.parts.pendulumbob.rotation.z = 0.28 * Math.sin(2.4 * e + n)));
+    }
     ((o.pivot.rotation.y = (a || 0) + 0.35 * Math.sin(0.9 * e + n)),
      (o.pivot.position.y = (null == s ? 0.04 : s) * Math.abs(Math.sin(2.6 * e + n))));
    },

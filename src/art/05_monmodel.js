@@ -1564,8 +1564,11 @@ const MonModel = (() => {
      l = Math.max(0.6, i.max.x - i.min.x),
      c = (0.82 * e) / Math.max(r, 0.85 * l);
     (n.scale.setScalar(c), n.position.set((-(i.min.x + i.max.x) / 2) * c, -i.min.y * c, (-(i.min.z + i.max.z) / 2) * c));
-    const d = [];
+    const d = [],
+     parts = {};
     n.traverse((t) => {
+     const nm = (t.name || "").toLowerCase();
+     if ("wingl" === nm || "wingr" === nm || "gearspin" === nm || "pendulumbob" === nm) parts[nm] = t;
      t.isMesh &&
       ((t.material = t.material.clone()),
       (t.material.userData.keep = 0),
@@ -1582,6 +1585,7 @@ const MonModel = (() => {
      pivot: o,
      card: f,
      mats: d,
+     parts: parts,
      sz: e,
      front: l * c * 0.32,
      h: r * c,
@@ -1616,6 +1620,13 @@ const MonModel = (() => {
     const o = t.userData.mon;
     if (!o) return;
     const n = 1.7 * t.id;
+    if (o.parts) {
+     const w = Math.sin(5.2 * e + n);
+     (o.parts.wingl && (o.parts.wingl.rotation.z = -(0.18 + 0.34 * w)),
+      o.parts.wingr && (o.parts.wingr.rotation.z = 0.18 + 0.34 * w),
+      o.parts.gearspin && (o.parts.gearspin.rotation.z = 1.4 * e + n),
+      o.parts.pendulumbob && (o.parts.pendulumbob.rotation.z = 0.28 * Math.sin(2.4 * e + n)));
+    }
     ((o.pivot.rotation.y = (a || 0) + 0.35 * Math.sin(0.9 * e + n)),
      (o.pivot.position.y = (null == s ? 0.04 : s) * Math.abs(Math.sin(2.6 * e + n))));
    },
