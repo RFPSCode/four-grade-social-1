@@ -451,12 +451,26 @@ const G = {
    }
    await G.busy(() => G.goto(t.to, t.tx, t.ty));
   },
-  async goto(t, e, a) {
+  async runSpawnTrigger(x, y) {
+   const tr = Engine.findEnt((ent) => "trigger" === ent.kind && ent.x === x && ent.y === y);
+   if (!tr || Battle.active || !STORY[tr.scene]) return !1;
+   await G.busy(async () => {
+    const res = await STORY[tr.scene]();
+    if (!1 !== res) {
+     G.state.flags["done_" + tr.scene] = 1;
+     Engine.removeEnt(tr);
+     STORY.after && (await STORY.after(tr.scene));
+    }
+   });
+   return !0;
+  },
+  async goto(t, e, a, n) {
    const s = (MAPS[t] || {}).ch || 0;
    if (s > Cloud.maxCh())
     return (
      (G.state.flags.pendingGoto = [t, e, a]),
      await Dialog.play("locked", [["narr", `老師還沒有開放「${CH_NAMES[s]}」。等老師開放後，到四時石碑就能出發。`]]),
+     n && n.save && (await G.save(!0)),
      void Engine.resume()
     );
    G.state.flags.pendingGoto = null;
@@ -471,10 +485,13 @@ const G = {
     await sleep(120),
     await Trans.uncover(o),
     G.updateHud());
-   ((MAPS[t] || {}).seals &&
+   n && n.save && (await G.save(!0));
+   (MAPS[t] || {}).seals &&
     !G.state.flags["sealHint_" + t] &&
-    ((G.state.flags["sealHint_" + t] = 1), await G.busy(() => STORY.lair(t))),
-    Engine.resume());
+    ((G.state.flags["sealHint_" + t] = 1), await G.busy(() => STORY.lair(t)));
+   const ran = await G.runSpawnTrigger(e, a);
+   ran && n && n.save && (await G.save(!0));
+   Engine.resume();
   },
   async onEncounter(t, e, a) {
    G.locked ||
@@ -1324,6 +1341,14 @@ const G = {
    }
   },
   async begin(t, e) {
+   let repaired = !1;
+   if (!e && t && "library" === t.map && ((t.ch || 0) >= 1 || (t.flags && t.flags.got_almanac))) {
+    t.ch = Math.max(1, t.ch || 0);
+    t.map = "tribe";
+    t.x = 10;
+    t.y = 13;
+    repaired = !0;
+   }
    t && ((t.name = HERO_NAME), (t.look = HERO_LOOK()));
    t && ASSET.packed && (ASSET.prefetchChapter(t.ch || 0), ASSET.prefetchChapter((t.ch || 0) + 1));
    ((G.state = t),
@@ -1334,11 +1359,15 @@ const G = {
     G.updateHud(),
     await Assets.prepare("map:" + t.map, "載入 " + ((MAPS[t.map] || {}).name || "")),
     Engine.load(t.map, t.x, t.y),
-    Engine.start(),
-    e
-     ? await G.busy(() => STORY.prologue())
-     : (Engine.resume(), toast("歡迎回來，" + (t.name || "") + "！")),
-    G.updateHud());
+    Engine.pause(),
+    Engine.start());
+   if (e) await G.busy(() => STORY.prologue());
+   else {
+    const ran = await G.runSpawnTrigger(t.x, t.y);
+    (ran || repaired) && (await G.save(!0));
+    ran || (Engine.resume(), toast("歡迎回來，" + (t.name || "") + "！"));
+   }
+   G.updateHud();
   },
   jumpTo(t, e) {
    e = e || {};

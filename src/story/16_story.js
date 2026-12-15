@@ -134,9 +134,8 @@ const STORY = (() => {
   ASSET.packed && (ASSET.prefetchChapter(ch), ASSET.prefetchChapter(ch + 1));
   G.state.core = KE[ch];
   G.state.shards = Math.max(G.state.shards || 0, ch - 1);
-  await G.save();
   await G.chapterCard(ch);
-  await G.goto(map, x, y);
+  await G.goto(map, x, y, { save: 1 });
  }
  async function bossFight(id, opt) {
   return G.fight([id], Object.assign({ boss: 1, title: "首領：" + MONSTERS[id].name }, opt || {}));

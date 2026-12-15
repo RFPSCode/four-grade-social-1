@@ -14,7 +14,7 @@
   python3 tools/build.py          一般組建
   python3 tools/build.py --min    壓縮程式（上線用，需要 Node.js：npx terser）
 """
-import glob, hashlib, os, re, subprocess, sys
+import glob, hashlib, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src')
@@ -36,9 +36,10 @@ code = 'window.YG_MPX=window.YG_MPX||{};\n'
 for m in mods:
     code += f'\n// ==== {os.path.relpath(m, SRC)} ====\n' + read(m) + '\n'
 if '--min' in sys.argv:
-    tmp = '/tmp/_ygame.js'
+    tmp = os.path.join(tempfile.gettempdir(), '_ygame.js')
     write(tmp, code)
-    subprocess.run(['npx', '--yes', 'terser', tmp, '-c', '-m', '-o', tmp + '.min'], check=True)
+    npx = 'npx.cmd' if os.name == 'nt' else 'npx'
+    subprocess.run([npx, '--yes', 'terser', tmp, '-c', '-m', '-o', tmp + '.min'], check=True)
     code = read(tmp + '.min')
 write(os.path.join(GAME, 'game.js'), code)
 write(os.path.join(GAME, 'game.css'), read(os.path.join(SRC, 'shell', 'style.css')))
