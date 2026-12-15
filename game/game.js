@@ -1974,6 +1974,7 @@ const Art = (() => {
   monument: { skin: SKIN[1], hair: "#444", hs: "short", top: "#7f8c8d", pattern: "uniform", accent: "#2c3e50" },
   foreign: { skin: SKIN[2], hair: "#1b1b1b", hs: "long", top: "#e8a030", pattern: "stripes", top2: "#c43c3c", acc: ["flower"] },
   kid: { skin: SKIN[0], hair: "#222", hs: "short", top: "#f1c40f", pattern: "plain", age: "kid" },
+  boy: { skin: SKIN[2], hair: "#1e1a20", hs: "short", top: "#4f6d9a", pattern: "collar", accent: "#c43c3c", age: "kid", iris: "#2a1a10" },
   vendor: { skin: SKIN[2], hair: "#222", hs: "short", top: "#16a085", pattern: "apron", accent: "#f4f0e6" },
   voice: null,
  };
@@ -2012,6 +2013,7 @@ const Art = (() => {
    default: {
     const o = LOOKS[t];
     if (o) return human(o, e);
+    if (typeof MONSTERS !== "undefined" && MONSTERS[t]) return monsterRaw(MONSTERS[t].art || t);
     // 一般路人：依名稱雜湊出外觀
     let h = 0;
     for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 9973;
@@ -2032,7 +2034,7 @@ const Art = (() => {
  // ---------- 美術設定集立繪（裁切自三視圖與表情表） ----------
  // 新素材包：每個角色一張水彩去背立繪（p_<id> 半身、body_<id> 全身）
  const MOODIDX = {};
- const NPC_ALIAS = { vendor: "shop", foreign: "vendor5", teacher: null, voice: "book", boy: "kid" };
+ const NPC_ALIAS = { vendor: "shop", foreign: "vendor5", teacher: null, voice: "book" };
  function artPortrait(t, e, a) {
   if ("undefined" == typeof ASSET) return null;
   let id = t;
@@ -2049,7 +2051,14 @@ const Art = (() => {
    const k = "p_" + id + "_" + n;
    return ASSET.has(k) ? `<div class="aport">${ASSET.img(k)}</div>` : null;
   }
-  return ASSET.has("p_" + id) ? `<div class="aport npc">${ASSET.img("p_" + id)}</div>` : null;
+  if (ASSET.has("p_" + id)) return `<div class="aport npc${id === "kid" ? " kid" : ""}">${ASSET.img("p_" + id)}</div>`;
+  if (typeof MONSTERS !== "undefined" && MONSTERS[t]) {
+   const artId = MONSTERS[t].art || t;
+   const mk = (MONART[artId] || ["m_" + artId])[0];
+   if (ASSET.has(mk)) return `<div class="aport mon">${ASSET.img(mk)}</div>`;
+  }
+  if (ASSET.has("m_" + id)) return `<div class="aport mon">${ASSET.img("m_" + id)}</div>`;
+  return null;
  }
  function portrait(t, e, a) {
   e = e || "normal";
@@ -3372,7 +3381,7 @@ const Models3D = (() => {
     giant: "giant",
     beast: "beast",
     shadow: "shadow",
-    ji: "ji",
+    ji: "ji_boss",
     // Small monsters & elites (all 16 + fog0 alias)
     fog0: "blamefog",
     blamefog: "blamefog",
@@ -3557,12 +3566,14 @@ const Models3D = (() => {
       const pbr = m.pbrMetallicRoughness || {};
       const bcf = pbr.baseColorFactor || [1, 1, 1, 1];
       const ef = m.emissiveFactor || [0, 0, 0];
+      const es = m.extensions && m.extensions.KHR_materials_emissive_strength && m.extensions.KHR_materials_emissive_strength.emissiveStrength;
       const map = pbr.baseColorTexture ? textures[pbr.baseColorTexture.index] : null;
       const emap = m.emissiveTexture ? textures[m.emissiveTexture.index] : null;
       const alphaMode = m.alphaMode || "OPAQUE";
       const opts = {
         color: new THREE.Color().setRGB(bcf[0], bcf[1], bcf[2]),
         emissive: new THREE.Color().setRGB(ef[0], ef[1], ef[2]),
+        emissiveIntensity: (ef[0] || ef[1] || ef[2]) ? Math.min(2.2, Math.max(1.35, es || 1.4)) : 1.0,
         gradientMap: toonGrad,
         side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
       };
@@ -7042,7 +7053,7 @@ const MonModel = (() => {
      parts = {};
     n.traverse((t) => {
      const nm = (t.name || "").toLowerCase();
-     if ("wingl" === nm || "wingr" === nm || "gearspin" === nm || "pendulumbob" === nm) parts[nm] = t;
+     if ("wingl" === nm || "wingr" === nm || "gearspin" === nm || "gearspin2" === nm || "pendulumbob" === nm || "sunorb" === nm || "halo" === nm || "clawl" === nm || "clawr" === nm) parts[nm] = t;
      t.isMesh &&
       ((t.material = t.material.clone()),
       (t.material.userData.keep = 0),
@@ -7050,6 +7061,12 @@ const MonModel = (() => {
       a.emissive && t.material.emissive && t.material.emissive.add(new THREE.Color(a.emissive)),
       d.push(t.material));
     });
+    if (parts.gearspin) {
+     const gb = new THREE.Box3().setFromObject(parts.gearspin);
+     parts.gearFlat = (gb.max.y - gb.min.y) < 0.55 * Math.max(0.01, gb.max.x - gb.min.x);
+    }
+    if (parts.sunorb) parts.sunY = parts.sunorb.position.y;
+    if (parts.halo) parts.haloY = parts.halo.position.y;
     const f = new THREE.Mesh(
      new THREE.BoxGeometry(l * c * 0.8, r * c, l * c * 0.6),
      new THREE.MeshBasicMaterial({ visible: !1 }),
@@ -7098,8 +7115,13 @@ const MonModel = (() => {
      const w = Math.sin(5.2 * e + n);
      (o.parts.wingl && (o.parts.wingl.rotation.z = -(0.18 + 0.34 * w)),
       o.parts.wingr && (o.parts.wingr.rotation.z = 0.18 + 0.34 * w),
-      o.parts.gearspin && (o.parts.gearspin.rotation.z = 1.4 * e + n),
-      o.parts.pendulumbob && (o.parts.pendulumbob.rotation.z = 0.28 * Math.sin(2.4 * e + n)));
+      o.parts.gearspin && (o.parts.gearFlat ? (o.parts.gearspin.rotation.y = 1.1 * e + n) : (o.parts.gearspin.rotation.z = 1.4 * e + n)),
+      o.parts.gearspin2 && (o.parts.gearspin2.rotation.z = -1.0 * e + n),
+      o.parts.pendulumbob && (o.parts.pendulumbob.rotation.z = 0.28 * Math.sin(2.4 * e + n)),
+      o.parts.sunorb && (o.parts.sunorb.scale.setScalar(1 + 0.08 * Math.sin(4.5 * e + n)), null != o.parts.sunY && (o.parts.sunorb.position.y = o.parts.sunY + 0.025 * Math.sin(3.2 * e + n))),
+      o.parts.halo && (o.parts.halo.rotation.z = 0.14 * Math.sin(1.1 * e + n), null != o.parts.haloY && (o.parts.halo.position.y = o.parts.haloY + 0.04 * Math.sin(2.2 * e + n))),
+      o.parts.clawl && (o.parts.clawl.rotation.x = 0.1 * Math.sin(2.2 * e + n)),
+      o.parts.clawr && (o.parts.clawr.rotation.x = -0.1 * Math.sin(2.2 * e + n)));
     }
     ((o.pivot.rotation.y = (a || 0) + 0.35 * Math.sin(0.9 * e + n)),
      (o.pivot.position.y = (null == s ? 0.04 : s) * Math.abs(Math.sin(2.6 * e + n))));
@@ -11369,7 +11391,7 @@ const Battle3D = (() => {
     });
    }
   }
-  async function v(e, a, s, o, n) {
+  async function v(e, a, s, o, n, foeId) {
    n = n || 1;
    const i = e && "object" == typeof e ? e : null,
     r = i ? null : c[e],
@@ -11383,50 +11405,78 @@ const Battle3D = (() => {
         : f.g.position.clone().add(new THREE.Vector3(0, 0.5 * f.sz, 0)),
     h = f.g.position.clone().add(new THREE.Vector3(0, 0.5 * f.sz, 0.2)),
     [m, u] = o ? [h, p] : [p, h],
+    colHex = foeId === "statue" ? 0xb49cff : foeId === "shadow" ? 0x9a4dff : foeId === "ji" ? 0xf5cc5a : s || 16774048,
     g = m.distanceTo(u),
-    y = new THREE.Mesh(
-     new THREE.PlaneGeometry(g, 0.35 * n),
-     new THREE.MeshBasicMaterial({
-      color: s || 16774048,
-      transparent: !0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: !1,
-      fog: !1,
-     }),
-    );
-   (y.position.copy(m).lerp(u, 0.5), (y.rotation.z = Math.atan2(u.y - m.y, u.x - m.x)), t.add(y));
-   const w = new THREE.Mesh(
-    new THREE.PlaneGeometry(g, 1.1 * n),
-    new THREE.MeshBasicMaterial({
-     map: Engine.canvasTex(Tiles.PROPS.ray(), "p_ray_b"),
-     color: s || 16774048,
-     transparent: !0,
-     blending: THREE.AdditiveBlending,
-     depthWrite: !1,
-     fog: !1,
-    }),
+    dir = u.clone().sub(m).normalize(),
+    quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir),
+    beamGrp = new THREE.Group();
+   beamGrp.position.copy(m).lerp(u, 0.5);
+   beamGrp.quaternion.copy(quat);
+   const core = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.11 * n, 0.16 * n, g, 12, 1, !0),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: !0, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: !1, side: THREE.DoubleSide, fog: !1 }),
    );
-   (w.position.copy(y.position),
-    w.rotation.copy(y.rotation),
-    t.add(w),
-    r && (r.act = "cast"),
-    d.push({
-     obj: y,
-     life: 0.5,
-     update: (t) => {
-      t.obj.material.opacity = 2 * t.life;
-     },
-    }),
-    d.push({
-     obj: w,
-     life: 0.5,
-     update: (t) => {
-      t.obj.material.opacity = 2 * t.life;
-     },
-    }),
-    x(u, s || 16774048, 16),
-    await b(0.45, () => {}),
-    r && (r.act = null));
+   const outer = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28 * n, 0.36 * n, g, 12, 1, !0),
+    new THREE.MeshBasicMaterial({ color: colHex, transparent: !0, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: !1, side: THREE.DoubleSide, fog: !1 }),
+   );
+   beamGrp.add(outer, core);
+   for (let k = 0; k < 4; k++) {
+    const ring = new THREE.Mesh(
+     new THREE.TorusGeometry((0.28 + 0.08 * k) * n, 0.03 * n, 8, 20),
+     new THREE.MeshBasicMaterial({ color: colHex, transparent: !0, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = (k / 3 - 0.5) * g * 0.72;
+    ring.userData.k = k;
+    beamGrp.add(ring);
+   }
+   t.add(beamGrp);
+   // Spiral 3D light particles along the beam path
+   const pCnt = Math.round(34 * Math.min(2, n));
+   const pPos = new Float32Array(pCnt * 3), pCol = new Float32Array(pCnt * 3);
+   const c1 = new THREE.Color(colHex), c2 = new THREE.Color(0xffffff);
+   for (let k = 0; k < pCnt; k++) {
+    const f0 = k / pCnt, ang = k * 0.95, rad = (0.18 + 0.22 * Math.sin(f0 * Math.PI)) * n;
+    const pt = m.clone().lerp(u, f0).add(new THREE.Vector3(Math.cos(ang) * rad, Math.sin(ang) * rad, Math.sin(ang * 0.7) * rad));
+    pPos.set([pt.x, pt.y, pt.z], k * 3);
+    const mc = k % 2 ? c1 : c2;
+    pCol.set([mc.r, mc.g, mc.b], k * 3);
+   }
+   const pGeo = new THREE.BufferGeometry();
+   pGeo.setAttribute("position", new THREE.BufferAttribute(pPos, 3));
+   pGeo.setAttribute("color", new THREE.BufferAttribute(pCol, 3));
+   const pts = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.34 * n, map: softGlowTex(), vertexColors: !0, transparent: !0, depthWrite: !1, blending: THREE.AdditiveBlending, fog: !1 }));
+   t.add(pts);
+   r && (r.act = "cast");
+   d.push({
+    obj: beamGrp,
+    life: 0.52,
+    update: (st) => {
+     const k = 1 - st.life / 0.52;
+     core.material.opacity = 1 - k;
+     outer.material.opacity = 0.65 * (1 - k);
+     beamGrp.scale.set(1 + 0.35 * k, 1, 1 + 0.35 * k);
+     beamGrp.children.forEach((ch) => {
+      if (ch.userData.k != null) {
+       ch.scale.setScalar(1 + 1.1 * k);
+       ch.material.opacity = 0.85 * (1 - k);
+      }
+     });
+    },
+   });
+   d.push({
+    obj: pts,
+    life: 0.55,
+    update: (st) => {
+     pts.material.opacity = Math.max(0, st.life / 0.55);
+     pts.rotation.z += 0.04;
+    },
+   });
+   O(u, "#" + new THREE.Color(colHex).getHexString(), 1.15 * n);
+   x(u, colHex, 24, 3.2, 2.8);
+   await b(0.45, () => {});
+   r && (r.act = null);
   }
   const L = {};
   function E(t, e, a, s) {
@@ -11437,26 +11487,36 @@ const Battle3D = (() => {
    return ((n.encoding = THREE.sRGBEncoding), (n.userData.keep = 1), (L[t] = n), n);
   }
   const T = "#4a2e1c",
-   S = (t) =>
-    E("star" + t, 128, 128, (e) => {
-     const a = (t, a, s) => {
-      e.beginPath();
-      for (let o = 0; o < 2 * s; o++) {
-       const n = (o / (2 * s)) * Math.PI * 2 - Math.PI / 2,
-        i = o % 2 ? a : t;
-       e.lineTo(64 + Math.cos(n) * i, 64 + Math.sin(n) * i);
-      }
-      e.closePath();
-     };
-     (a(60, 26, 8),
-      (e.fillStyle = t),
-      e.fill(),
-      (e.lineWidth = 5),
-      (e.strokeStyle = T),
-      e.stroke(),
-      a(34, 16, 8),
-      (e.fillStyle = "#fffaf0"),
-      e.fill());
+   softGlowTex = () =>
+    E("softglow3d", 128, 128, (c) => {
+     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+     g.addColorStop(0, "rgba(255,255,255,1)");
+     g.addColorStop(0.22, "rgba(255,255,255,0.85)");
+     g.addColorStop(0.55, "rgba(255,255,255,0.28)");
+     g.addColorStop(1, "rgba(255,255,255,0)");
+     c.fillStyle = g;
+     c.fillRect(0, 0, 128, 128);
+    }),
+   sparkStarTex = () =>
+    E("sparkflare3d", 128, 128, (c) => {
+     const g = c.createRadialGradient(64, 64, 0, 64, 64, 58);
+     g.addColorStop(0, "rgba(255,255,255,1)");
+     g.addColorStop(0.25, "rgba(255,255,255,0.55)");
+     g.addColorStop(1, "rgba(255,255,255,0)");
+     c.fillStyle = g;
+     c.fillRect(0, 0, 128, 128);
+     c.save();
+     c.translate(64, 64);
+     for (let a = 0; a < 2; a++) {
+      const lg = c.createLinearGradient(-60, 0, 60, 0);
+      lg.addColorStop(0, "rgba(255,255,255,0)");
+      lg.addColorStop(0.5, "rgba(255,255,255,0.92)");
+      lg.addColorStop(1, "rgba(255,255,255,0)");
+      c.fillStyle = lg;
+      c.fillRect(-60, -3.5, 120, 7);
+      c.rotate(Math.PI / 2);
+     }
+     c.restore();
     }),
    C = () =>
     E("leaf", 64, 64, (t) => {
@@ -11529,18 +11589,123 @@ const Battle3D = (() => {
   const j = (e, a, s) => {
    (t.add(e), d.push({ obj: e, life: a, max: a, update: s }));
   };
-  function O(t, e, a) {
-   const s = P(S(e || "#ffd84a"), a || 1, a || 1, { order: 14 });
-   (s.position.copy(t),
-    (s.position.z += 0.4),
-    (s.rotation.z = 6 * Math.random()),
-    j(s, 0.5, (t) => {
-     const e = 1 - t.life / t.max,
-      a = e < 0.25 ? (e / 0.25) * 1.25 : 1.25 - 0.4 * (e - 0.25);
-     (t.obj.scale.setScalar(Math.max(0.01, a)),
-      (t.obj.rotation.z += 0.05),
-      (t.obj.material.opacity = e < 0.6 ? 1 : (1 - e) / 0.4));
-    }));
+  function spawnParticles3D(origin, opts) {
+   opts = opts || {};
+   const cnt = opts.count || 32,
+    cols = opts.colors || [opts.color || "#ffe88a", "#ffffff"],
+    spd = opts.speed || 3.4,
+    grav = opts.gravity != null ? opts.gravity : -2.5,
+    swirl = opts.swirl || 0,
+    life = opts.life || 0.75,
+    sz = opts.size || 0.28,
+    spread = opts.spread || 0.35,
+    pos = new Float32Array(cnt * 3),
+    col = new Float32Array(cnt * 3),
+    vel = [];
+   for (let i = 0; i < cnt; i++) {
+    const ox = (Math.random() - 0.5) * spread,
+     oy = (Math.random() - 0.5) * spread,
+     oz = (Math.random() - 0.5) * spread;
+    pos[i * 3] = origin.x + ox;
+    pos[i * 3 + 1] = origin.y + oy;
+    pos[i * 3 + 2] = origin.z + oz;
+    const c = new THREE.Color(cols[i % cols.length]);
+    col[i * 3] = c.r;
+    col[i * 3 + 1] = c.g;
+    col[i * 3 + 2] = c.b;
+    const th = Math.random() * Math.PI * 2,
+     ph = Math.acos(2 * Math.random() - 1),
+     v = spd * (0.45 + 0.75 * Math.random());
+    vel.push(
+     new THREE.Vector3(
+      opts.vx != null ? opts.vx + (Math.random() - 0.5) * spd : Math.sin(ph) * Math.cos(th) * v,
+      opts.vy != null ? opts.vy + Math.random() * spd * 0.6 : Math.abs(Math.cos(ph)) * v * 0.85 + 0.4,
+      opts.vz != null ? opts.vz + (Math.random() - 0.5) * spd : Math.sin(ph) * Math.sin(th) * v,
+     ),
+    );
+   }
+   const geo = new THREE.BufferGeometry();
+   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+   geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+   const mat = new THREE.PointsMaterial({
+    size: sz,
+    map: opts.flare ? sparkStarTex() : softGlowTex(),
+    vertexColors: !0,
+    transparent: !0,
+    opacity: 1,
+    depthWrite: !1,
+    blending: THREE.AdditiveBlending,
+    fog: !1,
+   });
+   const pts = new THREE.Points(geo, mat);
+   pts.renderOrder = 14;
+   j(pts, life, (st, dt) => {
+    const p = geo.attributes.position,
+     k = 1 - st.life / st.max;
+    for (let i = 0; i < cnt; i++) {
+     const v = vel[i];
+     v.y += grav * dt;
+     if (swirl) {
+      const dx = p.getX(i) - origin.x,
+       dz = p.getZ(i) - origin.z;
+      p.setX(i, p.getX(i) + (v.x - dz * swirl) * dt);
+      p.setZ(i, p.getZ(i) + (v.z + dx * swirl) * dt);
+     } else {
+      p.setX(i, p.getX(i) + v.x * dt);
+      p.setZ(i, p.getZ(i) + v.z * dt);
+     }
+     p.setY(i, Math.max(0.03, p.getY(i) + v.y * dt));
+     v.multiplyScalar(0.975);
+    }
+    p.needsUpdate = !0;
+    mat.opacity = k < 0.2 ? k / 0.2 : Math.max(0, 1 - (k - 0.2) / 0.8);
+   });
+   return pts;
+  }
+  function O(pos, col, sc) {
+   const sz = sc || 1,
+    cStr = col || "#ffd84a",
+    cHex = new THREE.Color(cStr).getHex();
+   // 1) Volumetric soft radial additive glow flash
+   const glow = P(softGlowTex(), 1.9 * sz, 1.9 * sz, { add: 1, color: cHex, order: 14 });
+   glow.position.copy(pos).add(new THREE.Vector3(0, 0, 0.25));
+   j(glow, 0.42, (st) => {
+    const k = 1 - st.life / st.max;
+    glow.scale.setScalar(0.45 + 1.35 * k);
+    glow.material.opacity = (1 - k) * 0.95;
+   });
+   // 2) Crisp 4-point lens-flare glint (no spiky sun polygon)
+   const flare = P(sparkStarTex(), 1.5 * sz, 1.5 * sz, { add: 1, color: 0xffffff, order: 15 });
+   flare.position.copy(pos).add(new THREE.Vector3(0, 0, 0.3));
+   flare.rotation.z = Math.random() * 0.8;
+   j(flare, 0.36, (st) => {
+    const k = 1 - st.life / st.max;
+    flare.scale.setScalar(k < 0.25 ? 0.4 + 3.2 * k : 1.2 - 0.5 * k);
+    flare.rotation.z += 0.06;
+    flare.material.opacity = 1 - k;
+   });
+   // 3) 3D tilted expanding luminous torus shockwave
+   const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.48 * sz, 0.045 * sz, 8, 28),
+    new THREE.MeshBasicMaterial({ color: cHex, transparent: !0, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+   );
+   ring.position.copy(pos);
+   ring.rotation.set(Math.PI * (0.25 + 0.3 * Math.random()), (Math.random() - 0.5) * 0.6, 0);
+   j(ring, 0.45, (st) => {
+    const k = 1 - st.life / st.max;
+    ring.scale.setScalar(0.5 + 1.8 * k);
+    ring.material.opacity = 0.9 * (1 - k);
+   });
+   // 4) 3D glittering particle motes burst
+   spawnParticles3D(pos, {
+    count: Math.round(18 + 14 * Math.min(2, sz)),
+    colors: [cStr, "#ffffff", "#fff5c8"],
+    speed: 2.6 * Math.min(1.8, sz),
+    gravity: -2.0,
+    life: 0.58,
+    size: 0.24 * Math.min(1.5, Math.max(0.85, sz)),
+    flare: sz >= 1.4,
+   });
   }
   const I = {};
   function q(t, e, a, s) {
@@ -11584,6 +11749,12 @@ const Battle3D = (() => {
    refl: ["#bfe6ff", ["#dff4ff", "#9fd0f0", "#ffffff"]],
    renew: ["#8fe08a", ["#7fc66a", "#b8e8a0", "#f6efdc"]],
    eco: ["#9ad8ff", ["#9ad8ff", "#f6efdc", "#ffe27a"]],
+   truth: ["#ffe88a", ["#fff7cc", "#ffd24a", "#8ad8ff"]],
+   faith: ["#c4a6ff", ["#e6d8ff", "#ffd27a", "#8ad8ff"]],
+   street: ["#e8784a", ["#d85a3a", "#f4c88a", "#c87a52"]],
+   nature: ["#7ce07a", ["#a8f08a", "#ffd86a", "#7ad8f0"]],
+   fest: ["#ff8844", ["#ff5a4a", "#ffd24a", "#fff2a8"]],
+   heal: ["#88f0a8", ["#c8ffd8", "#88f0a8", "#fff6b0"]],
    dark: ["#9a5aff", ["#4a3a6a", "#7a5aaa", "#2a2236"]],
    fire: ["#ff8a3a", ["#2a2228", "#ff8a3a", "#ffd84a"]],
    smoke: ["#a8a4b0", ["#7e7a84", "#a8a4b0", "#5a5660"]],
@@ -11604,51 +11775,153 @@ const Battle3D = (() => {
    t.f
     ? t.f.g.position.clone().add(new THREE.Vector3(0, 0.5 * t.f.sz, 0.2))
     : t.p.g.position.clone().add(new THREE.Vector3(0, 0.9, 0.2));
-  function A(e, a, s, o) {
+  function A(e, a, s, o, sk) {
    o = o || 0.45;
-   const [n] = D[s] || D.light,
+   const [n, cols] = D[s] || D.light,
     i = new THREE.Group();
-   if ((t.add(i), i.position.copy(e), "renew" === s))
-    for (let t = 0; t < 4; t++) {
-     const e = P(C(), 0.34, 0.34, { order: 13 });
-     ((e.userData.ph = 1.57 * t), i.add(e));
+   t.add(i);
+   i.position.copy(e);
+   const dirVec = a.clone().sub(e).normalize();
+   if ("arrow" === sk) {
+    const shaft = new THREE.Mesh(
+     new THREE.CylinderGeometry(0.035, 0.035, 1.05, 6),
+     new THREE.MeshBasicMaterial({ color: 0xb8ff9a, fog: !1 }),
+    );
+    shaft.rotation.z = Math.PI / 2;
+    const tip = new THREE.Mesh(
+     new THREE.ConeGeometry(0.11, 0.28, 6),
+     new THREE.MeshBasicMaterial({ color: 0xfff3a0, fog: !1 }),
+    );
+    tip.rotation.z = -Math.PI / 2;
+    tip.position.x = 0.58;
+    const halo = P(softGlowTex(), 0.9, 0.9, { add: 1, color: 0x7ce07a });
+    i.add(shaft, tip, halo);
+    i.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dirVec);
+   } else if ("tile" === sk) {
+    const tile = new THREE.Mesh(
+     new THREE.CylinderGeometry(0.32, 0.32, 0.06, 8, 1, !1, 0, Math.PI * 0.8),
+     new THREE.MeshLambertMaterial({ color: 0xc9583e, side: THREE.DoubleSide }),
+    );
+    tile.rotation.x = Math.PI / 2;
+    const glow = P(softGlowTex(), 0.85, 0.85, { add: 1, color: 0xff9a5a });
+    i.add(tile, glow);
+   } else if ("ink" === sk) {
+    const pen = new THREE.Mesh(
+     new THREE.ConeGeometry(0.14, 0.72, 6),
+     new THREE.MeshBasicMaterial({ color: 0xffdf70, fog: !1 }),
+    );
+    pen.rotation.z = -Math.PI / 2;
+    const aura = P(softGlowTex(), 1.15, 1.15, { add: 1, color: 0xffe88a });
+    i.add(pen, aura);
+    i.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), dirVec);
+   } else if ("riddle" === sk) {
+    const orb = new THREE.Mesh(
+     new THREE.SphereGeometry(0.16, 10, 8),
+     new THREE.MeshBasicMaterial({ color: 0xff8a3a, fog: !1 }),
+    );
+    const tail = P(sparkStarTex(), 1.0, 1.0, { add: 1, color: 0xffd24a });
+    i.add(orb, tail);
+   } else if ("giant_rubble" === sk) {
+    const rock = new THREE.Mesh(
+     new THREE.DodecahedronGeometry(0.3, 0),
+     new THREE.MeshLambertMaterial({ color: 0x8a8680, flatShading: !0 }),
+    );
+    const notice = new THREE.Mesh(
+     new THREE.BoxGeometry(0.32, 0.42, 0.05),
+     new THREE.MeshBasicMaterial({ color: 0xf4ece0 }),
+    );
+    notice.position.set(0, 0.16, 0.22);
+    i.add(rock, notice);
+   } else if ("beast_fire" === sk) {
+    const gear = new THREE.Mesh(
+     new THREE.TorusGeometry(0.28, 0.06, 6, 10),
+     new THREE.MeshBasicMaterial({ color: 0xffb830, fog: !1 }),
+    );
+    const core = new THREE.Mesh(
+     new THREE.IcosahedronGeometry(0.2, 0),
+     new THREE.MeshBasicMaterial({ color: 0xfff2a0, fog: !1 }),
+    );
+    const glow = P(softGlowTex(), 1.25, 1.25, { add: 1, color: 0xff8822 });
+    i.add(gear, core, glow);
+   } else if ("ji_gear" === sk) {
+    const ring = new THREE.Mesh(
+     new THREE.TorusGeometry(0.3, 0.05, 6, 12),
+     new THREE.MeshBasicMaterial({ color: 0xf0c24e, fog: !1 }),
+    );
+    const core = new THREE.Mesh(
+     new THREE.OctahedronGeometry(0.18, 0),
+     new THREE.MeshBasicMaterial({ color: 0x9ae8ff, fog: !1 }),
+    );
+    const glow = P(softGlowTex(), 1.15, 1.15, { add: 1, color: 0xffe07a });
+    i.add(ring, core, glow);
+   } else if ("renew" === s || "nature" === s) {
+    for (let k = 0; k < 4; k++) {
+     const lf = P(C(), 0.34, 0.34, { order: 13 });
+     lf.userData.ph = 1.57 * k;
+     i.add(lf);
     }
-   else if ("dark" === s || "fire" === s || "smoke" === s) {
-    const t = new THREE.Mesh(
+   } else if ("dark" === s || "fire" === s || "smoke" === s) {
+    const msh = new THREE.Mesh(
      new THREE.IcosahedronGeometry(0.28, 0),
      new THREE.MeshLambertMaterial({
-      color: new THREE.Color(D[s][1][0]).convertSRGBToLinear(),
+      color: new THREE.Color(cols[0]).convertSRGBToLinear(),
       flatShading: !0,
-      emissive: new THREE.Color(n).multiplyScalar(0.25),
+      emissive: new THREE.Color(n).multiplyScalar(0.35),
      }),
     );
-    i.add(t);
+    const glow = P(softGlowTex(), 1.0, 1.0, { add: 1, color: new THREE.Color(n).getHex() });
+    i.add(msh, glow);
    } else if ("eco" === s) {
-    const t = P(H(), 0.7, 0.7, { color: new THREE.Color(n), order: 13 });
-    i.add(t);
+    const rg = P(H(), 0.7, 0.7, { color: new THREE.Color(n), order: 13 });
+    i.add(rg);
    } else {
-    const t = new THREE.Mesh(
+    const orb = new THREE.Mesh(
      new THREE.IcosahedronGeometry(0.2, 0),
      new THREE.MeshBasicMaterial({ color: new THREE.Color(n), fog: !1 }),
     );
-    i.add(t);
-    const e = new THREE.Mesh(
-     new THREE.PlaneGeometry(0.9, 0.9),
-     Engine.propMat("glow", { add: 1, color: new THREE.Color(n).getHex() }),
-    );
-    i.add(e);
+    const glow = P(softGlowTex(), 1.1, 1.1, { add: 1, color: new THREE.Color(n).getHex() });
+    i.add(orb, glow);
    }
-   return b(o, (o) => {
-    (i.position.lerpVectors(e, a, o),
-     (i.position.y += Math.sin(o * Math.PI) * ("renew" === s ? 0.6 : 0.25)),
-     i.children.forEach((t, e) => {
-      if (null != t.userData.ph) {
-       const e = t.userData.ph + 14 * o;
-       (t.position.set(0.35 * Math.cos(e), 0.35 * Math.sin(e), 0), (t.rotation.z = e));
-      } else t.rotation.set(9 * o, 7 * o, 5 * o);
-     }),
-     Math.random() < 0.5 && x(i.position.clone(), new THREE.Color(n).getHex(), 1, 0.4, 0.4),
-     o >= 1 && (t.remove(i), Engine.freeObj(i)));
+   const pColHex = new THREE.Color(n).getHex();
+   return b(o, (k) => {
+    i.position.lerpVectors(e, a, k);
+    i.position.y += Math.sin(k * Math.PI) * ("renew" === s || "riddle" === sk || "tile" === sk ? 0.65 : 0.22);
+    i.children.forEach((ch) => {
+     if (null != ch.userData.ph) {
+      const ph = ch.userData.ph + 14 * k;
+      ch.position.set(0.35 * Math.cos(ph), 0.35 * Math.sin(ph), 0);
+      ch.rotation.z = ph;
+     } else if ("arrow" !== sk && "ink" !== sk) {
+      ch.rotation.set(9 * k, 7 * k, 5 * k);
+     }
+    });
+    Math.random() < 0.75 &&
+     spawnParticles3D(i.position.clone(), {
+      count: 3,
+      colors: cols || [n, "#ffffff"],
+      speed: 0.7,
+      gravity: -0.5,
+      life: 0.35,
+      size: 0.2,
+     });
+    if (k >= 1) {
+     if ("riddle" === sk) {
+      spawnParticles3D(a, {
+       count: 48,
+       colors: ["#ff5a4a", "#ffd24a", "#7ad8ff", "#d88aff", "#ffffff"],
+       speed: 4.5,
+       gravity: -3.2,
+       life: 0.85,
+       size: 0.28,
+       flare: !0,
+      });
+     } else if ("tile" === sk) {
+      q(a, ["#c9583e", "#e8a87a", "#8a4a34"], 14, 3.6);
+      x(a, pColHex, 14, 2.5, 2.5);
+     }
+     t.remove(i);
+     Engine.freeObj(i);
+    }
    });
   }
   function Z(t, e) {
@@ -11795,87 +12068,50 @@ const Battle3D = (() => {
      ((t.obj.material.opacity = Math.sin(e * Math.PI)), (t.obj.scale.x = 0.6 + 0.8 * e));
     }));
   }
-  function at(t, e) {
-   const a = P(
-    ((t) =>
-     E("emb" + t, 256, 256, (e) => {
-      const a = (t) => {
-       ((e.lineWidth = 8), (e.strokeStyle = T), (e.fillStyle = t), e.fill(), e.stroke());
-      };
-      if ((e.translate(128, 128), "refl" === t))
-       (e.beginPath(),
-        e.rect(-70, -100, 140, 200),
-        a("#b07a45"),
-        e.beginPath(),
-        e.rect(-52, -82, 104, 164),
-        a("#dff4ff"),
-        e.beginPath(),
-        e.moveTo(-34, -20),
-        e.lineTo(6, -64),
-        e.lineTo(24, -64),
-        e.lineTo(-20, -6),
-        (e.fillStyle = "#fff"),
-        e.fill());
-      else if ("renew" === t) {
-       for (let t = 0; t < 3; t++)
-        (e.save(),
-         e.rotate(2.094 * t),
-         e.beginPath(),
-         e.moveTo(0, 0),
-         e.quadraticCurveTo(60, -30, 108, -6),
-         e.quadraticCurveTo(60, 30, 0, 0),
-         a(t ? "#8fe08a" : "#b8f0a0"),
-         e.restore());
-       (e.beginPath(), e.arc(0, 0, 18, 0, 7), a("#6a4a30"));
-      } else if ("eco" === t)
-       (e.beginPath(),
-        e.moveTo(0, -110),
-        e.bezierCurveTo(80, -110, 90, -10, 40, 40),
-        e.lineTo(-40, 40),
-        e.bezierCurveTo(-90, -10, -80, -110, 0, -110),
-        a("#ffe58a"),
-        e.beginPath(),
-        e.rect(-40, 40, 80, 50),
-        a("#9a9aa8"),
-        (e.lineWidth = 7),
-        (e.strokeStyle = "#c88a2a"),
-        e.beginPath(),
-        e.moveTo(-20, 20),
-        e.lineTo(-6, -30),
-        e.lineTo(8, 0),
-        e.lineTo(22, -40),
-        e.stroke());
-      else {
-       for (let t = 0; t < 16; t++)
-        (e.save(),
-         e.rotate((t * Math.PI) / 8),
-         e.beginPath(),
-         e.moveTo(-14, -70),
-         e.lineTo(0, -122),
-         e.lineTo(14, -70),
-         a(t % 2 ? "#ffd84a" : "#ffb02e"),
-         e.restore());
-       (e.beginPath(),
-        e.arc(0, 0, 68, 0, 7),
-        a("#ffe27a"),
-        e.beginPath(),
-        e.arc(0, 0, 40, 0, 7),
-        (e.fillStyle = "#fffaf0"),
-        e.fill());
-      }
-     }))(e),
-    2.6,
-    2.6,
-    { order: 15 },
+  function at(pos, el, sk) {
+   const [cStr, cols] = D[el] || D.light;
+   const cHex = new THREE.Color(cStr).getHex();
+   const grp = new THREE.Group();
+   grp.position.copy(pos);
+   const core = P(softGlowTex(), 2.4, 2.4, { add: 1, color: cHex, order: 14 });
+   const flare = P(sparkStarTex(), 2.0, 2.0, { add: 1, color: 0xffffff, order: 15 });
+   const r1 = new THREE.Mesh(
+    new THREE.TorusGeometry(0.95, 0.045, 8, 32),
+    new THREE.MeshBasicMaterial({ color: cHex, transparent: !0, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
    );
-   (a.position.copy(t).add(new THREE.Vector3(0, 2.6, 0.2)),
-    j(a, 1.3, (t) => {
-     const e = 1 - t.life / t.max,
-      a = e < 0.2 ? (e / 0.2) * 1.15 : e < 0.3 ? 1.15 - 1.5 * (e - 0.2) : 1;
-     (t.obj.scale.setScalar(Math.max(0.01, a)),
-      (t.obj.rotation.z = 0.08 * Math.sin(8 * e)),
-      (t.obj.material.opacity = e < 0.85 ? 1 : (1 - e) / 0.15));
-    }));
+   const r2 = new THREE.Mesh(
+    new THREE.TorusGeometry(0.68, 0.035, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: !0, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+   );
+   r1.rotation.x = 0.55;
+   r2.rotation.y = 0.7;
+   grp.add(core, flare, r1, r2);
+   j(grp, 1.05, (st) => {
+    const k = 1 - st.life / st.max;
+    const sc = k < 0.25 ? (k / 0.25) * 1.2 : 1.2 - 0.3 * (k - 0.25);
+    grp.scale.setScalar(Math.max(0.05, sc));
+    r1.rotation.z += 0.07;
+    r1.rotation.y += 0.04;
+    r2.rotation.z -= 0.09;
+    r2.rotation.x += 0.05;
+    flare.rotation.z += 0.04;
+    const op = k < 0.75 ? 1 : (1 - k) / 0.25;
+    core.material.opacity = 0.85 * op;
+    flare.material.opacity = 0.95 * op;
+    r1.material.opacity = 0.9 * op;
+    r2.material.opacity = 0.85 * op;
+   });
+   spawnParticles3D(pos, {
+    count: 34,
+    colors: cols || [cStr, "#ffffff"],
+    speed: 1.8,
+    gravity: 2.2,
+    swirl: 4.5,
+    life: 0.95,
+    size: 0.26,
+    spread: 0.9,
+    flare: !0,
+   });
   }
   let st = [];
   return {
@@ -11927,55 +12163,64 @@ const Battle3D = (() => {
    camReset: Y,
    focus: F,
    twoShot: W,
-   heroAttack: async function (t, e, a, s, o) {
+   heroAttack: async function (t, e, a, s, o, el) {
     const n = c[t],
      i = l[e];
     if (!n || !i) return void (await o());
+    const [elCol, elCols] = D[el || "phys"] || D.phys;
     (F(t, 3.6, 4), await U(0.4), X(n.g.position, s, a), (n.act = "cast"), await U(0.25 + 0.08 * a), W(t, e));
     const r = n.g.position.clone(),
      d = i.g.position.clone().add(new THREE.Vector3(0.55 * i.sz + 0.6, 0, 0.15));
     (Music.sfx("dash"),
      a >= 3
-      ? (await b(0.3, (t) => {
-         (n.g.position.lerpVectors(r, r.clone().lerp(d, 0.35), t),
-          (n.g.position.y = 3.2 * t),
-          (n.g.rotation.y = 12.57 * t));
+      ? (await b(0.3, (k) => {
+         n.g.position.lerpVectors(r, r.clone().lerp(d, 0.35), k);
+         n.g.position.y = 3.2 * k;
+         n.g.rotation.y = 12.57 * k;
+         Math.random() < 0.7 && spawnParticles3D(n.g.position.clone().add(new THREE.Vector3(0, 0.7, 0)), { count: 3, colors: elCols || [s, "#ffffff"], speed: 0.9, gravity: -0.4, life: 0.35, size: 0.22 });
         }),
-        await b(0.18, (t) => {
-         (n.g.position.lerpVectors(r.clone().lerp(d, 0.35), d, t),
-          (n.g.position.y = 3.2 * (1 - t)),
-          (n.g.rotation.z = 0.5 * (1 - t)),
-          x(n.g.position.clone().add(new THREE.Vector3(0, 0.8, 0)), new THREE.Color(s).getHex(), 2, 0.5, 0.2));
+        await b(0.18, (k) => {
+         n.g.position.lerpVectors(r.clone().lerp(d, 0.35), d, k);
+         n.g.position.y = 3.2 * (1 - k);
+         n.g.rotation.z = 0.5 * (1 - k);
+         spawnParticles3D(n.g.position.clone().add(new THREE.Vector3(0, 0.8, 0)), { count: 4, colors: elCols || [s, "#ffffff"], speed: 1.4, gravity: -0.8, life: 0.35, size: 0.24 });
         }),
         (n.g.rotation.y = 0),
         J(0.6))
-      : await b(0.28, (t) => {
-         (n.g.position.lerpVectors(r, d, w(t)),
-          (n.g.position.y = Math.sin(t * Math.PI) * (a >= 2 ? 1.4 : 0.3)),
-          a >= 2 && (n.g.rotation.y = 6.28 * t));
+      : await b(0.28, (k) => {
+         n.g.position.lerpVectors(r, d, w(k));
+         n.g.position.y = Math.sin(k * Math.PI) * (a >= 2 ? 1.4 : 0.3);
+         a >= 2 && (n.g.rotation.y = 6.28 * k);
+         Math.random() < 0.55 && spawnParticles3D(n.g.position.clone().add(new THREE.Vector3(0, 0.7, 0)), { count: 2, colors: elCols || [s, "#ffffff"], speed: 0.8, gravity: -0.4, life: 0.3, size: 0.2 });
         }),
      (n.g.rotation.y = 0),
      (n.act = "attack"));
     const f = a + 1,
      p = V(e);
-    for (let t = 0; t < f; t++)
-     (M(e, t % 2 ? "#ffffff" : s),
-      t < f - 1 &&
-       (O(
-        p.clone().add(new THREE.Vector3(0.6 * (Math.random() - 0.5), 0.6 * (Math.random() - 0.5), 0.3)),
-        s,
-        0.6 + 0.1 * a,
-       ),
-       Music.sfx("hit"),
-       await U(0.12),
-       (n.act = t % 2 ? "attack" : "cast")));
+    for (let k = 0; k < f; k++) {
+     M(e, k % 2 ? "#ffffff" : s);
+     if ("yan" === t) q(p, ["#c9583e", "#e8a87a"], 4, 2.2);
+     else if ("li" === t) q(p, ["#fffaf0", "#c43c3c"], 4, 2.2);
+     else if ("wadan" === t) spawnParticles3D(p, { count: 8, colors: ["#bfe7a0", "#7ce07a", "#ffffff"], speed: 2.2, life: 0.4, size: 0.22 });
+     else if ("deng" === t) spawnParticles3D(p, { count: 10, colors: ["#ffc070", "#ff6a4a", "#fff6a8"], speed: 2.5, life: 0.45, size: 0.24, flare: !0 });
+     else spawnParticles3D(p, { count: 8, colors: elCols || [s, "#ffffff"], speed: 2.0, life: 0.4, size: 0.22 });
+     k < f - 1 &&
+      (O(
+       p.clone().add(new THREE.Vector3(0.6 * (Math.random() - 0.5), 0.6 * (Math.random() - 0.5), 0.3)),
+       s,
+       0.6 + 0.1 * a,
+      ),
+      Music.sfx("hit"),
+      await U(0.12),
+      (n.act = k % 2 ? "attack" : "cast"));
+    }
     ((n.act = "attack"),
      await o(),
      a >= 2 && _(i.g.position, new THREE.Color(s), 3 + a, 0.6),
      await U(0.15),
      (n.act = null),
-     await b(0.26, (t) => {
-      (n.g.position.lerpVectors(d, n.home, w(t)), (n.g.position.y = 0.25 * Math.sin(t * Math.PI)));
+     await b(0.26, (k) => {
+      (n.g.position.lerpVectors(d, n.home, w(k)), (n.g.position.y = 0.25 * Math.sin(k * Math.PI)));
      }),
      Y());
    },
@@ -12095,9 +12340,10 @@ const Battle3D = (() => {
       (a.position.set(e ? 3 : -3, 2.4, 1.5), t.add(a));
      }
     const v = a.foes.length;
+    const BOSS_AURA = { statue: 0x9ad8ff, giant: 0xff9838, beast: 0xffd24a, shadow: 0xa855ff, ji: 0xf0c458 };
     ((l = a.foes.map((e, a) => {
      const s = e.md,
-      o = s.boss ? 3.4 : s.elite ? 2.4 : s.myth ? 2 : 1.7,
+      o = s.boss ? 4.1 : s.elite ? 2.4 : s.myth ? 2 : 1.7,
       n = MonModel.build(s.art || e.id, o),
       i = n.userData.mon.proxy,
       r = [
@@ -12119,15 +12365,37 @@ const Battle3D = (() => {
        ],
       ],
       [l, c] = (r[v - 1] || r[3])[a % 4],
-      d = l - (s.boss ? 0.6 : 0),
+      d = l - (s.boss ? 0.85 : 0),
       f = new THREE.Group();
      f.add(n);
-     const p = Engine.shadowBlob(0.8 * o);
+     const p = Engine.shadowBlob((s.boss ? 0.95 : 0.8) * o);
+     f.add(p);
+     let bossAura = null;
+     if (s.boss) {
+      const aCol = BOSS_AURA[e.id] || BOSS_AURA[s.art] || 0xffd24a;
+      const ring = new THREE.Mesh(
+       new THREE.TorusGeometry(0.42 * o, 0.025 * o * 0.4, 8, 40),
+       new THREE.MeshBasicMaterial({ color: aCol, transparent: !0, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.06;
+      f.add(ring);
+      const innerRing = new THREE.Mesh(
+       new THREE.RingGeometry(0.28 * o, 0.34 * o, 32),
+       new THREE.MeshBasicMaterial({ color: aCol, transparent: !0, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: !1, side: THREE.DoubleSide, fog: !1 }),
+      );
+      innerRing.rotation.x = -Math.PI / 2;
+      innerRing.position.y = 0.05;
+      f.add(innerRing);
+      const bLight = new THREE.PointLight(aCol, 1.4, 8, 1.5);
+      bLight.position.set(0.6, 0.65 * o, 1.2);
+      f.add(bLight);
+      bossAura = { ring, innerRing, col: "#" + new THREE.Color(aCol).getHexString(), acc: 0 };
+     }
      return (
-      f.add(p),
       f.position.set(d, 0, c),
       t.add(f),
-      { g: f, m: n, mat: i, sz: o, home: new THREE.Vector3(d, 0, c), dead: !1, ph: 6 * Math.random() }
+      { g: f, m: n, mat: i, sz: o, home: new THREE.Vector3(d, 0, c), dead: !1, ph: 6 * Math.random(), bossAura }
      );
     })),
      (c = {}));
@@ -12178,8 +12446,22 @@ const Battle3D = (() => {
      const a = Math.min(1, e.t / e.dur);
      (e.fn(a), a >= 1 && (p.splice(t, 1), e.res()));
     }
-    (l.forEach((t) => {
-     t.dead || MonModel.idle(t.m, t.rage ? 1.8 * f : f, 0.55, t.rage ? 0.14 : 0.08);
+    (l.forEach((fo) => {
+     if (fo.dead) {
+      fo.bossAura && (fo.bossAura.ring.visible = fo.bossAura.innerRing.visible = !1);
+      return;
+     }
+     MonModel.idle(fo.m, fo.rage ? 1.8 * f : f, 0.55, fo.rage ? 0.14 : 0.08);
+     if (fo.bossAura) {
+      fo.bossAura.ring.rotation.z = 0.7 * f;
+      fo.bossAura.innerRing.material.opacity = 0.25 + 0.15 * Math.sin(3 * f);
+      fo.bossAura.acc += u;
+      if (fo.bossAura.acc > 0.22) {
+       fo.bossAura.acc = 0;
+       const bp = fo.g.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7 * fo.sz, 0.2 + Math.random() * 0.4 * fo.sz, (Math.random() - 0.5) * 0.5 * fo.sz));
+       spawnParticles3D(bp, { count: 3, colors: [fo.bossAura.col, "#ffffff"], speed: 0.45, gravity: 1.4, life: 0.9, size: 0.22, flare: !0 });
+      }
+     }
     }),
      (function (e) {
       l.forEach((a) => {
@@ -12283,7 +12565,7 @@ const Battle3D = (() => {
      Engine.freeObj(e.g),
      (st = st.filter((t) => t !== e)));
    },
-   cast: async function (e, a, s, o, n, i) {
+   cast: async function (e, a, s, o, n, i, sk) {
     n = n || 0;
     const r = e && "object" == typeof e ? e : null,
      d = r ? null : c[e],
@@ -12292,7 +12574,7 @@ const Battle3D = (() => {
       : d
         ? d.g.position.clone().add(new THREE.Vector3(-0.3, 1.1, 0.2))
         : new THREE.Vector3(2, 1, 1),
-     [p] = D[s] || D.light,
+     [p, pCols] = D[s] || D.light,
      h = a.map((t) => l[t]).filter(Boolean);
     if (!h.length) return;
     const m = i || p,
@@ -12312,7 +12594,7 @@ const Battle3D = (() => {
          (t.lifted = a));
        }
        s >= 3
-        ? (at(e.clone().add(new THREE.Vector3(0, t ? 1.2 : 0.6, 0)), a), Music.sfx("summon"), await U(0.55), J(0.45))
+        ? (at(e.clone().add(new THREE.Vector3(0, t ? 1.2 : 0.6, 0)), a, sk), Music.sfx("summon"), await U(0.55), J(0.45))
         : await U(0.2);
       } else if (t) {
        t.act = "cast";
@@ -12325,112 +12607,314 @@ const Battle3D = (() => {
       }
      })(d, u, s, n, m));
     const g = d ? d.g.position.clone().add(new THREE.Vector3(-0.3, 1.1, 0.2)) : f;
-    if (
-     (f.copy(g),
-     await Z(f, m),
-     n >= 2 && (await Z(f, "#ffffff")),
-     a.length > 1 ? (K(h.map((t) => t.g.position.clone()).concat([f])), n >= 3 && J(0.5)) : W(r || e, a[0]),
-     a.length > 1)
-    )
-     if ((Music.sfx("renew" === s ? "magic" : "beam"), "light" === s || "phys" === s))
-      await Promise.all(
-       h.map((e, a) =>
-        (function (e, a, s) {
-         return new Promise((o) =>
-          setTimeout(
-           () => {
-            if (!t) return o();
-            const s = new THREE.Mesh(
-             new THREE.PlaneGeometry(0.9, 8),
-             new THREE.MeshBasicMaterial({
-              map: Engine.canvasTex(Tiles.PROPS.ray(), "p_ray_b"),
-              color: new THREE.Color(a),
-              transparent: !0,
-              blending: THREE.AdditiveBlending,
-              depthWrite: !1,
-              fog: !1,
-             }),
-            );
-            (s.position.set(e.x, 10, e.z + 0.3),
-             j(s, 0.7, (t) => {
-              const e = 1 - t.life / t.max;
-              ((t.obj.position.y = e < 0.3 ? 10 - (e / 0.3) * 6 : 4),
-               (t.obj.material.opacity = e < 0.7 ? 1 : (1 - e) / 0.3),
-               (t.obj.scale.x = 1 + 0.1 * Math.sin(20 * e)));
-             }),
-             setTimeout(o, G.fastText ? 10 : 260));
-           },
-           G.fastText ? 0 : s || 0,
-          ),
-         );
-        })(z({ f: e }), p, 120 * a),
-       ),
+    f.copy(g);
+    await Z(f, m);
+    n >= 2 && (await Z(f, "#ffffff"));
+    a.length > 1 ? (K(h.map((t) => t.g.position.clone()).concat([f])), n >= 3 && J(0.5)) : W(r || e, a[0]);
+
+    // Bespoke 3D skill animations matched to skill ID (`sk`) or element (`s`)
+    if ("ink" === sk) {
+     Music.sfx("magic");
+     const tg = z({ f: h[0] });
+     await A(f, tg, s, 0.42, "ink");
+     const slash = new THREE.Mesh(
+      new THREE.TorusGeometry(1.15, 0.06, 8, 28, Math.PI * 1.15),
+      new THREE.MeshBasicMaterial({ color: 0xffe88a, transparent: !0, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+     );
+     slash.position.copy(tg);
+     slash.rotation.set(0.3, 0.2, -0.7);
+     j(slash, 0.42, (st) => {
+      const k = 1 - st.life / st.max;
+      slash.rotation.z += 0.14;
+      slash.scale.setScalar(0.75 + 0.55 * k);
+      slash.material.opacity = 1 - k;
+     });
+     spawnParticles3D(tg, { count: 32, colors: ["#1e1a28", "#ffe88a", "#ffffff"], speed: 3.4, life: 0.65, size: 0.26, flare: !0 });
+    } else if ("seasons" === sk) {
+     Music.sfx("magic");
+     const center = new THREE.Vector3(h.reduce((acc, q0) => acc + q0.g.position.x, 0) / h.length, 3.3, h[0].g.position.z);
+     const wheel = new THREE.Group();
+     wheel.position.copy(center);
+     const sCols = [0xff9ec4, 0x6ad87a, 0xff9838, 0x8ad8ff];
+     sCols.forEach((sc, idx) => {
+      const arc = new THREE.Mesh(
+       new THREE.TorusGeometry(2.1, 0.08, 8, 18, Math.PI * 0.42),
+       new THREE.MeshBasicMaterial({ color: sc, transparent: !0, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
       );
-     else if ("refl" === s) {
-      const t = h.map((t) => {
-       const e = P(R(), 0.6, 0.8, { order: 13 });
-       return (
-        e.position.copy(z({ f: t })).add(new THREE.Vector3(0.4, 1.8, 0)),
-        (e.rotation.z = 0.5),
-        j(e, 1, (t) => {
-         const e = 1 - t.life / t.max;
-         t.obj.material.opacity = e < 0.8 ? 1 : (1 - e) / 0.2;
-        }),
-        e
-       );
+      arc.rotation.x = Math.PI / 2;
+      arc.rotation.z = (idx * Math.PI) / 2;
+      wheel.add(arc);
+     });
+     const inner = new THREE.Mesh(
+      new THREE.TorusGeometry(1.3, 0.05, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: !0, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+     );
+     inner.rotation.x = Math.PI / 2;
+     wheel.add(inner);
+     t.add(wheel);
+     await b(0.75, (k) => {
+      wheel.rotation.y = k * Math.PI * 3.5;
+      wheel.scale.setScalar(k < 0.25 ? k / 0.25 : 1 + 0.15 * Math.sin(k * Math.PI));
+      Math.random() < 0.85 &&
+       spawnParticles3D(center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3.2, -0.3, (Math.random() - 0.5) * 1.5)), {
+        count: 6,
+        colors: ["#ff9ec4", "#6ad87a", "#ff9838", "#8ad8ff", "#ffffff"],
+        speed: 1.5,
+        gravity: -5.2,
+        swirl: 3.5,
+        life: 0.65,
+        size: 0.26,
+        flare: !0,
+       });
+     });
+     t.remove(wheel);
+     Engine.freeObj(wheel);
+     h.forEach((fo) => spawnParticles3D(z({ f: fo }), { count: 24, colors: ["#ff9ec4", "#6ad87a", "#ff9838", "#8ad8ff"], speed: 3.2, life: 0.6, size: 0.25, flare: !0 }));
+    } else if ("respect" === sk) {
+     Music.sfx("magic");
+     for (let k = 0; k < 4; k++) {
+      const wave = new THREE.Mesh(
+       new THREE.TorusGeometry(0.6, 0.055, 8, 32),
+       new THREE.MeshBasicMaterial({ color: k % 2 ? 0xffd87a : 0xc4a6ff, transparent: !0, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+      );
+      wave.position.copy(f);
+      wave.rotation.y = Math.PI / 2;
+      const tgCenter = z({ f: h[0] });
+      j(wave, 0.72, (st) => {
+       const p0 = 1 - st.life / st.max;
+       wave.position.lerpVectors(f, tgCenter, p0);
+       wave.scale.setScalar(0.6 + 2.5 * p0);
+       wave.material.opacity = 0.9 * (1 - p0);
       });
-      (await Promise.all(h.map((e, a) => A(f, t[a].position.clone(), "refl", 0.3))),
-       await Promise.all(h.map((e, a) => A(t[a].position.clone(), z({ f: e }), "refl", 0.22))));
+      await U(0.11);
+     }
+     h.forEach((fo) => spawnParticles3D(z({ f: fo }), { count: 22, colors: ["#c4a6ff", "#ffd87a", "#ffffff"], speed: 2.6, gravity: 1.4, swirl: 3.0, life: 0.7, size: 0.24, flare: !0 }));
+    } else if ("arrow" === sk) {
+     Music.sfx("dash");
+     const tg = z({ f: h[0] });
+     const arrows = [A(f, tg, s, 0.34, "arrow")];
+     if (n >= 1) arrows.push(A(f.clone().add(new THREE.Vector3(0, 0.55, 0.3)), tg, s, 0.38, "arrow"));
+     if (n >= 2) arrows.push(A(f.clone().add(new THREE.Vector3(0, -0.35, -0.3)), tg, s, 0.42, "arrow"));
+     await Promise.all(arrows);
+     spawnParticles3D(tg, { count: 26, colors: ["#a8f08a", "#ffd86a", "#ffffff"], speed: 3.8, life: 0.55, size: 0.24, flare: !0 });
+    } else if ("ancestor" === sk) {
+     Music.sfx("beam");
+     const center = new THREE.Vector3(h.reduce((acc, q0) => acc + q0.g.position.x, 0) / h.length, 0.2, h[0].g.position.z);
+     // 3D Rainbow Bridge luminous particle arch + diamond eye sigil
+     const rbCols = ["#ff6a6a", "#ffb84a", "#ffe86a", "#7ce07a", "#6ac8ff", "#b88aff"];
+     const bridgePts = [];
+     for (let k = 0; k <= 36; k++) {
+      const ang = (k / 36) * Math.PI;
+      const pt = new THREE.Vector3(f.x + (center.x - f.x) * (k / 36), 0.7 + Math.sin(ang) * 3.4, (f.z + center.z) * 0.5);
+      bridgePts.push(pt);
+     }
+     const archGrp = new THREE.Group();
+     rbCols.forEach((rc, rIdx) => {
+      const curve = new THREE.CatmullRomCurve3(bridgePts.map((pt) => pt.clone().add(new THREE.Vector3(0, rIdx * 0.11, 0))));
+      const tube = new THREE.Mesh(
+       new THREE.TubeGeometry(curve, 28, 0.045, 6, !1),
+       new THREE.MeshBasicMaterial({ color: new THREE.Color(rc), transparent: !0, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+      );
+      archGrp.add(tube);
+     });
+     j(archGrp, 0.85, (st) => {
+      const k = 1 - st.life / st.max;
+      archGrp.children.forEach((c0) => { c0.material.opacity = k < 0.2 ? k / 0.2 : 0.88 * (1 - (k - 0.2) / 0.8); });
+     });
+     for (let k = 0; k < 5; k++) {
+      spawnParticles3D(bridgePts[Math.min(36, k * 8 + 4)], { count: 14, colors: rbCols, speed: 2.2, gravity: -1.8, life: 0.65, size: 0.26, flare: !0 });
+     }
+     await U(0.35);
+     await Promise.all(h.map((fo, idx) => v(e, a[idx], 0xd8b8ff, !1, 0.9)));
+     h.forEach((fo) => spawnParticles3D(z({ f: fo }), { count: 24, colors: rbCols, speed: 3.4, life: 0.65, size: 0.26, flare: !0 }));
+    } else if ("tile" === sk) {
+     Music.sfx("magic");
+     const tg = z({ f: h[0] });
+     const tiles = [];
+     for (let k = 0; k < 2 + Math.min(3, n); k++) {
+      tiles.push(A(f.clone().add(new THREE.Vector3(0, 0.28 * k, (k % 2 ? 0.35 : -0.35))), tg, s, 0.36 + 0.07 * k, "tile"));
+     }
+     await Promise.all(tiles);
+    } else if ("arcade" === sk) {
+     Music.sfx("magic");
+     for (let k = 0; k < h.length; k++) {
+      const fo = h[k], pos = fo.g.position.clone();
+      const arch = new THREE.Group();
+      const matB = new THREE.MeshLambertMaterial({ color: 0xc9583e });
+      const pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.24), matB);
+      pL.position.set(-0.75, 1.05, 0);
+      const pR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.1, 0.24), matB);
+      pR.position.set(0.75, 1.05, 0);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.26, 1.4), new THREE.MeshLambertMaterial({ color: 0xb04830 }));
+      roof.position.set(0, 2.2, 0);
+      arch.add(pL, pR, roof);
+      arch.position.set(pos.x, 3.2, pos.z);
+      j(arch, 0.72, (st) => {
+       const p0 = 1 - st.life / st.max;
+       arch.position.y = p0 < 0.28 ? 3.2 * (1 - w(p0 / 0.28)) : 0;
+       if (p0 > 0.7) arch.scale.setScalar(Math.max(0.05, (1 - p0) / 0.3));
+      });
+      setTimeout(() => {
+       t && (spawnParticles3D(pos.clone().add(new THREE.Vector3(0, 0.3, 0)), { count: 22, colors: ["#e8784a", "#f4c88a", "#fff3a0"], speed: 3.4, life: 0.55, size: 0.26 }), _(pos, new THREE.Color(0xe8784a), 2.8, 0.5));
+      }, G.fastText ? 10 : 180);
+      await U(0.12);
+     }
+     await U(0.32);
+    } else if ("solar" === sk) {
+     // Pure 3D radiant particle orb + concentrated light-particle beam + supernova particle burst (ZERO SVG/2D sun!)
+     Music.sfx("beam");
+     const tg = z({ f: h[0] });
+     const orbGrp = new THREE.Group();
+     orbGrp.position.copy(f);
+     const orbCore = P(softGlowTex(), 1.6, 1.6, { add: 1, color: 0xfff5c0, order: 15 });
+     const rA = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: !0, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }));
+     const rB = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: !0, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }));
+     rA.rotation.x = 0.6; rB.rotation.y = 0.8;
+     orbGrp.add(orbCore, rA, rB);
+     j(orbGrp, 0.65, (st) => {
+      const k = 1 - st.life / st.max;
+      rA.rotation.z += 0.14; rB.rotation.x -= 0.18;
+      orbGrp.scale.setScalar(k < 0.4 ? 0.5 + 1.5 * k : 1.1);
+      orbCore.material.opacity = 1 - k * 0.6;
+     });
+     spawnParticles3D(f, { count: 36, colors: ["#fff6b0", "#ffd24a", "#ffffff"], speed: 1.6, swirl: 5.0, gravity: 0.3, life: 0.55, size: 0.28, flare: !0 });
+     await U(0.22);
+     await v(e, a[0], 0xffe26a, !1, 1.25 + 0.45 * n);
+     spawnParticles3D(tg, { count: 58, colors: ["#fff9d8", "#ffd24a", "#ffaa30", "#ffffff"], speed: 4.8, gravity: -1.4, life: 0.85, size: 0.32, flare: !0 });
+    } else if ("almanac" === sk) {
+     Music.sfx("magic");
+     const center = new THREE.Vector3(h.reduce((acc, q0) => acc + q0.g.position.x, 0) / h.length, 0.9, h[0].g.position.z);
+     const pages = new THREE.Group();
+     pages.position.copy(center);
+     for (let k = 0; k < 22; k++) {
+      const pg = new THREE.Mesh(
+       new THREE.PlaneGeometry(0.32, 0.44),
+       new THREE.MeshBasicMaterial({ color: k % 3 === 0 ? 0xd8433b : 0xfff6dc, side: THREE.DoubleSide, transparent: !0, opacity: 0.95 }),
+      );
+      pg.userData = { ang: (k / 22) * Math.PI * 2, rad: 0.6 + (k % 5) * 0.42, y0: (k / 22) * 2.2 - 0.5 };
+      pages.add(pg);
+     }
+     t.add(pages);
+     await b(0.75, (k) => {
+      pages.children.forEach((pg) => {
+       const u0 = pg.userData, ang = u0.ang + k * 11, rad = u0.rad * (0.5 + 0.8 * Math.sin(k * Math.PI));
+       pg.position.set(Math.cos(ang) * rad, u0.y0 + 0.6 * Math.sin(k * 6 + u0.ang), Math.sin(ang) * rad * 0.6);
+       pg.rotation.set(k * 9 + u0.ang, k * 12, k * 7);
+      });
+      Math.random() < 0.7 && spawnParticles3D(center, { count: 4, colors: ["#ffd24a", "#c43c3c", "#fff6dc"], speed: 2.2, swirl: 4.0, life: 0.45, size: 0.22 });
+     });
+     t.remove(pages);
+     Engine.freeObj(pages);
+     h.forEach((fo) => spawnParticles3D(z({ f: fo }), { count: 20, colors: ["#ffd24a", "#fff6dc", "#7ce07a"], speed: 2.8, life: 0.55, size: 0.24, flare: !0 }));
+    } else if ("riddle" === sk) {
+     Music.sfx("beam");
+     const tg = z({ f: h[0] });
+     await A(f, tg, s, 0.45, "riddle");
+    } else if ("thousand" === sk) {
+     Music.sfx("summon");
+     const center = new THREE.Vector3(h.reduce((acc, q0) => acc + q0.g.position.x, 0) / h.length, 0, h[0].g.position.z);
+     const lanterns = new THREE.Group();
+     t.add(lanterns);
+     for (let k = 0; k < 18; k++) {
+      const ltGrp = new THREE.Group();
+      const body = new THREE.Mesh(
+       new THREE.CylinderGeometry(0.18, 0.13, 0.34, 6),
+       new THREE.MeshBasicMaterial({ color: k % 3 === 0 ? 0xff6a4a : k % 3 === 1 ? 0xffb83a : 0xffe880, transparent: !0, opacity: 0.95, fog: !1 }),
+      );
+      const glow = P(softGlowTex(), 0.95, 0.95, { add: 1, color: 0xffc850 });
+      ltGrp.add(body, glow);
+      ltGrp.userData = {
+       x0: center.x + (Math.random() - 0.5) * 4.4,
+       z0: center.z + (Math.random() - 0.5) * 2.4,
+       y0: 0.3 + Math.random() * 0.9,
+       sp: 2.4 + Math.random() * 1.6,
+       ph: Math.random() * 6.28,
+      };
+      lanterns.add(ltGrp);
+     }
+     await b(0.85, (k) => {
+      lanterns.children.forEach((lt) => {
+       const u0 = lt.userData;
+       lt.position.set(u0.x0 + 0.25 * Math.sin(k * 6 + u0.ph), u0.y0 + k * u0.sp, u0.z0 + 0.18 * Math.cos(k * 5 + u0.ph));
+       lt.children[0].material.opacity = k < 0.75 ? 0.95 : (1 - k) / 0.25;
+      });
+      Math.random() < 0.85 &&
+       spawnParticles3D(center.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3.6, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1.6)), {
+        count: 5,
+        colors: ["#ff8844", "#ffd24a", "#fff6b0"],
+        speed: 1.4,
+        gravity: -1.6,
+        life: 0.6,
+        size: 0.26,
+        flare: !0,
+       });
+     });
+     t.remove(lanterns);
+     Engine.freeObj(lanterns);
+     h.forEach((fo) => spawnParticles3D(z({ f: fo }), { count: 24, colors: ["#ff6a4a", "#ffd24a", "#ffffff"], speed: 3.4, life: 0.65, size: 0.28, flare: !0 }));
+    } else if (a.length > 1) {
+     if ((Music.sfx("renew" === s ? "magic" : "beam"), "light" === s || "phys" === s)) {
+      await Promise.all(h.map((fo, idx) => U(0.08 * idx).then(() => v(e, fo.i != null ? fo.i : a[idx], new THREE.Color(m).getHex(), !1, 0.95))));
+     } else if ("refl" === s) {
+      const mrs = h.map((t0) => {
+       const e0 = P(R(), 0.6, 0.8, { order: 13 });
+       e0.position.copy(z({ f: t0 })).add(new THREE.Vector3(0.4, 1.8, 0));
+       e0.rotation.z = 0.5;
+       j(e0, 1, (st) => {
+        const k = 1 - st.life / st.max;
+        st.obj.material.opacity = k < 0.8 ? 1 : (1 - k) / 0.2;
+       });
+       return e0;
+      });
+      await Promise.all(h.map((e0, a0) => A(f, mrs[a0].position.clone(), "refl", 0.3)));
+      await Promise.all(h.map((e0, a0) => A(mrs[a0].position.clone(), z({ f: e0 }), "refl", 0.22)));
      } else if ("renew" === s) {
-      const e = new THREE.Group();
-      for (let t = 0; t < 10; t++) {
-       const a = P(C(), 0.4, 0.4, { order: 13 });
-       ((a.userData.i = t), e.add(a));
+      const grp = new THREE.Group();
+      for (let k = 0; k < 10; k++) {
+       const lf = P(C(), 0.4, 0.4, { order: 13 });
+       lf.userData.i = k;
+       grp.add(lf);
       }
-      t.add(e);
-      const a = h.map((t) => t.g.position.x),
-       s = Math.max(...a) + 1,
-       o = Math.min(...a) - 1;
-      await b(0.8, (a) => {
-       (e.position.set(s + (o - s) * a, 0, h[0].g.position.z + 0.3),
-        e.children.forEach((t) => {
-         const e = t.userData.i,
-          s = 18 * a + 0.63 * e,
-          o = 0.3 + (e / 10) * 0.6;
-         (t.position.set(Math.cos(s) * o, (e / 10) * 2.2, Math.sin(s) * o * 0.4), (t.rotation.z = s));
-        }),
-        a >= 1 && (t.remove(e), Engine.freeObj(e)));
+      t.add(grp);
+      const xs = h.map((t0) => t0.g.position.x), s0 = Math.max(...xs) + 1, o0 = Math.min(...xs) - 1;
+      await b(0.8, (k) => {
+       grp.position.set(s0 + (o0 - s0) * k, 0, h[0].g.position.z + 0.3);
+       grp.children.forEach((lf) => {
+        const idx = lf.userData.i, ang = 18 * k + 0.63 * idx, rad = 0.3 + (idx / 10) * 0.6;
+        lf.position.set(Math.cos(ang) * rad, (idx / 10) * 2.2, Math.sin(ang) * rad * 0.4);
+        lf.rotation.z = ang;
+       });
+       k >= 1 && (t.remove(grp), Engine.freeObj(grp));
       });
      } else {
-      const t = h[0].g.position.clone();
-      (_(new THREE.Vector3((f.x + t.x) / 2, 0, t.z), new THREE.Color(p), 9, 0.7),
-       await Promise.all(h.map((t) => A(f, z({ f: t }), s, 0.5))));
+      const t0 = h[0].g.position.clone();
+      _(new THREE.Vector3((f.x + t0.x) / 2, 0, t0.z), new THREE.Color(p), 9, 0.7);
+      await Promise.all(h.map((t0) => A(f, z({ f: t0 }), s, 0.5, sk)));
      }
-    else {
-     const t = h[0];
+    } else {
+     const t0 = h[0];
      if ("refl" === s) {
-      const e = f.clone().add(new THREE.Vector3(-1, 1.4, 0)),
-       a = P(R(), 0.6, 0.8, { order: 13 });
-      (a.position.copy(e),
-       (a.rotation.z = -0.4),
-       j(a, 0.9, (t) => {
-        const e = 1 - t.life / t.max;
-        t.obj.material.opacity = e < 0.8 ? 1 : (1 - e) / 0.2;
-       }),
-       Music.sfx("beam"),
-       await A(f, e, "refl", 0.22),
-       await A(e, z({ f: t }), "refl", 0.25));
-     } else if ("light" === s)
-      (Music.sfx("beam"),
-       n >= 1 && v(e, a[0], 16777215),
-       await v(e, a[0], new THREE.Color(m).getHex(), !1, 1 + 0.6 * n));
-     else {
+      const e0 = f.clone().add(new THREE.Vector3(-1, 1.4, 0)), a0 = P(R(), 0.6, 0.8, { order: 13 });
+      a0.position.copy(e0);
+      a0.rotation.z = -0.4;
+      j(a0, 0.9, (st) => {
+       const k = 1 - st.life / st.max;
+       st.obj.material.opacity = k < 0.8 ? 1 : (1 - k) / 0.2;
+      });
+      Music.sfx("beam");
+      await A(f, e0, "refl", 0.22);
+      await A(e0, z({ f: t0 }), "refl", 0.25);
+     } else if ("light" === s) {
+      Music.sfx("beam");
+      n >= 1 && v(e, a[0], 16777215);
+      await v(e, a[0], new THREE.Color(m).getHex(), !1, 1 + 0.6 * n);
+     } else {
       Music.sfx("magic");
-      for (let e = 0; e < n; e++)
-       A(f.clone().add(new THREE.Vector3(0, 0.3 * (e + 1), 0)), z({ f: t }), s, 0.45 + 0.08 * e);
-      await A(f, z({ f: t }), s, 0.45);
+      for (let e0 = 0; e0 < n; e0++) A(f.clone().add(new THREE.Vector3(0, 0.3 * (e0 + 1), 0)), z({ f: t0 }), s, 0.45 + 0.08 * e0, sk);
+      await A(f, z({ f: t0 }), s, 0.45, sk);
      }
     }
+
     (d && (d.act = null),
      await (async function (t) {
       if (!t || null == t.lifted) return;
@@ -12446,69 +12930,96 @@ const Battle3D = (() => {
      await U(0.35),
      Y());
    },
-   claw: async function (t) {
+   claw: async function (t, foeId) {
     const e = c[t];
     if (!e) return;
+    const col = foeId === "shadow" ? "#9a5aff" : foeId === "beast" ? "#ffb02e" : foeId === "ji" ? "#e8c35a" : "#d23a3a";
     const a = P(
-     E("claw", 128, 128, (t) => {
-      for (let e = 0; e < 3; e++)
-       (t.beginPath(),
-        t.moveTo(24 + 26 * e, 10),
-        t.quadraticCurveTo(44 + 26 * e, 64, 30 + 26 * e, 118),
-        t.quadraticCurveTo(52 + 26 * e, 64, 34 + 26 * e, 10),
-        t.closePath(),
-        (t.fillStyle = "#d23a3a"),
-        t.fill(),
-        (t.lineWidth = 4),
-        (t.strokeStyle = T),
-        t.stroke());
+     E("claw_" + col, 128, 128, (ctx) => {
+      for (let k = 0; k < 3; k++)
+       (ctx.beginPath(),
+        ctx.moveTo(24 + 26 * k, 10),
+        ctx.quadraticCurveTo(44 + 26 * k, 64, 30 + 26 * k, 118),
+        ctx.quadraticCurveTo(52 + 26 * k, 64, 34 + 26 * k, 10),
+        ctx.closePath(),
+        (ctx.fillStyle = col),
+        ctx.fill(),
+        (ctx.lineWidth = 4),
+        (ctx.strokeStyle = T),
+        ctx.stroke());
      }),
      1.1,
      1.1,
      { order: 14 },
     );
-    (a.position.copy(z({ p: e })).add(new THREE.Vector3(0, 0.1, 0.3)),
-     j(a, 0.4, (t) => {
-      const e = 1 - t.life / t.max;
-      (t.obj.scale.set(1, Math.min(1, 4 * e), 1), (t.obj.material.opacity = e < 0.6 ? 1 : (1 - e) / 0.4));
-     }));
+    const pos = z({ p: e }).add(new THREE.Vector3(0, 0.1, 0.3));
+    a.position.copy(pos);
+    j(a, 0.4, (st) => {
+     const k = 1 - st.life / st.max;
+     (st.obj.scale.set(1, Math.min(1, 4 * k), 1), (st.obj.material.opacity = k < 0.6 ? 1 : (1 - k) / 0.4));
+    });
+    spawnParticles3D(pos, { count: 14, colors: [col, "#ffffff"], speed: 2.4, life: 0.4, size: 0.22 });
    },
-   foeShot: async function (t, e, a) {
+   foeShot: async function (t, e, a, foeId) {
     const s = l[t],
      o = c[e];
-    s &&
-     o &&
-     (F(t, 4, 4),
-     await U(0.45),
-     Z(z({ f: s }), (D[a] || D.dark)[0]),
-     await U(0.3),
-     W(t, e),
-     await A(z({ f: s }), z({ p: o }), a || "dark", 0.45));
+    if (!s || !o) return;
+    const sk = foeId === "giant" ? "giant_rubble" : foeId === "beast" ? "beast_fire" : foeId === "ji" ? "ji_gear" : null;
+    const el = foeId === "beast" ? "fire" : foeId === "ji" ? "truth" : a || "dark";
+    F(t, 4, 4);
+    await U(0.45);
+    await Z(z({ f: s }), (D[el] || D.dark)[0]);
+    await U(0.2);
+    W(t, e);
+    await A(z({ f: s }), z({ p: o }), el, 0.45, sk);
    },
-   quake: async function (t, e) {
-    const a = l[t];
+   quake: async function (t0, e, foeId) {
+    const a = l[t0];
     if (!a) return;
     const s = a.g.position.clone();
     (Music.sfx("charge"),
-     F(t, 4.5, 4),
+     F(t0, 4.5, 4),
      await U(0.45),
-     await b(0.3, (t) => {
-      a.g.position.y = s.y + 1.2 * Math.sin((t * Math.PI) / 2);
+     await b(0.3, (k) => {
+      a.g.position.y = s.y + 1.2 * Math.sin((k * Math.PI) / 2);
      }),
      K(
       Object.values(c)
-       .map((t) => t.g.position.clone())
+       .map((p0) => p0.g.position.clone())
        .concat([s]),
      ),
-     await b(0.14, (t) => {
-      a.g.position.y = s.y + 1.2 * (1 - t);
+     await b(0.14, (k) => {
+      a.g.position.y = s.y + 1.2 * (1 - k);
      }),
      (a.g.position.y = s.y),
-     (m = 0.5));
-    const [o, n] = D[e] || D.dark;
-    (_(s, new THREE.Color(o), 12, 0.8),
-     q(s.clone().add(new THREE.Vector3(0, 0.3, 0)), n, 20, 4),
-     await b(0.35, () => {}));
+     (m = 0.55));
+    const eff = foeId === "beast" ? "light" : foeId === "ji" ? "elec" : foeId === "giant" ? "fire" : foeId === "statue" ? "faith" : e;
+    const [o, n] = D[eff] || D.dark;
+    _(s, new THREE.Color(o), 12, 0.85);
+    if ("beast" === foeId) {
+     // Golden 3D radiant particle storm sweeping toward the party (no 2D sun!)
+     spawnParticles3D(s.clone().add(new THREE.Vector3(0, 1.8, 0)), { count: 72, colors: ["#fff9d8", "#ffd24a", "#ffaa30", "#ffffff"], speed: 6.2, gravity: -0.6, swirl: 2.4, life: 0.95, size: 0.34, flare: !0 });
+     Object.values(c).forEach((pm) => spawnParticles3D(z({ p: pm }), { count: 16, colors: ["#ffd24a", "#ffffff"], speed: 2.8, life: 0.6, size: 0.28, flare: !0 }));
+    } else if ("ji" === foeId) {
+     // Giant frozen 3D clock ring + time-crystal particle burst
+     const clk = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.08, 8, 36), new THREE.MeshBasicMaterial({ color: 0xf0c24e, transparent: !0, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }));
+     clk.rotation.x = Math.PI / 2;
+     clk.position.set(0.3, 0.25, 0.3);
+     j(clk, 0.9, (st) => {
+      const k = 1 - st.life / st.max;
+      clk.scale.setScalar(0.4 + 1.6 * k);
+      clk.rotation.z += 0.03 * (1 - k);
+      clk.material.opacity = 0.9 * (1 - k);
+     });
+     spawnParticles3D(new THREE.Vector3(0.3, 1.0, 0.3), { count: 55, colors: ["#f0c24e", "#9ad8ff", "#ffffff"], speed: 4.2, gravity: 0.4, swirl: 3.5, life: 0.85, size: 0.28, flare: !0 });
+    } else if ("statue" === foeId) {
+     q(s.clone().add(new THREE.Vector3(0, 0.6, 0)), ["#a8a39a", "#6a6660", "#b49cff"], 26, 4.8);
+     spawnParticles3D(s.clone().add(new THREE.Vector3(0, 1.2, 0)), { count: 32, colors: ["#b49cff", "#d8d0ff", "#ffffff"], speed: 4.0, life: 0.7, size: 0.26 });
+    } else {
+     q(s.clone().add(new THREE.Vector3(0, 0.3, 0)), n, 22, 4.2);
+     spawnParticles3D(s.clone().add(new THREE.Vector3(0, 0.8, 0)), { count: 32, colors: n, speed: 4.2, life: 0.7, size: 0.26 });
+    }
+    await b(0.38, () => {});
    },
    spiritDash: async function (t, e) {
     const a = l[e];
@@ -12659,9 +13170,32 @@ const Battle3D = (() => {
      (a.act = null));
    },
    beam: v,
-   heal: function (t) {
+   heal: function (t, sk) {
     const e = c[t];
-    e && x(e.g.position.clone().add(new THREE.Vector3(0, 0.3, 0)), 9109424, 18, 1.2, 3.5);
+    if (!e) return;
+    const pos = e.g.position.clone();
+    if ("moon" === sk) {
+     const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.65, 0.045, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffeeb0, transparent: !0, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: !1, fog: !1 }),
+     );
+     halo.rotation.x = Math.PI / 2;
+     halo.position.copy(pos).add(new THREE.Vector3(0, 2.3, 0));
+     j(halo, 0.85, (st) => {
+      const k = 1 - st.life / st.max;
+      halo.scale.setScalar(0.6 + 0.7 * k);
+      halo.material.opacity = Math.sin(k * Math.PI);
+     });
+     spawnParticles3D(pos.clone().add(new THREE.Vector3(0, 1.9, 0)), { count: 24, colors: ["#fff7cc", "#bfe6ff", "#ffffff"], speed: 1.0, gravity: -2.2, swirl: 2.5, life: 0.85, size: 0.26, flare: !0 });
+    } else if ("warm" === sk) {
+     spawnParticles3D(pos.clone().add(new THREE.Vector3(0, 0.4, 0)), { count: 26, colors: ["#ff9ec4", "#ffd8a8", "#ffffff"], speed: 1.2, gravity: 2.0, swirl: 2.2, life: 0.85, size: 0.28, flare: !0 });
+     _(pos, new THREE.Color(0xffa8b8), 2.2, 0.6);
+    } else if ("millet" === sk) {
+     spawnParticles3D(pos.clone().add(new THREE.Vector3(0, 0.3, 0)), { count: 24, colors: ["#ffd86a", "#b8e890", "#ffffff"], speed: 1.3, gravity: 2.2, swirl: 3.5, life: 0.8, size: 0.25, flare: !0 });
+     _(pos, new THREE.Color(0xffd86a), 2.2, 0.6);
+    } else {
+     spawnParticles3D(pos.clone().add(new THREE.Vector3(0, 0.4, 0)), { count: 22, colors: ["#88f0a8", "#c8ffd8", "#fff6b0"], speed: 1.2, gravity: 2.4, swirl: 2.8, life: 0.8, size: 0.25, flare: !0 });
+    }
    },
    victory: function () {
     Object.keys(c).forEach((t) => {
@@ -12839,6 +13373,7 @@ const NAMES = {
   monument: "紀念碑守衛",
   foreign: "市集攤販",
   kid: "別著徽章的孩子",
+  boy: "窗邊的同學",
   vendor: "老闆",
   shop: "老闆",
   npc: "居民",
@@ -12882,6 +13417,7 @@ const VOICE_OF = {
   monument: "npc",
   foreign: "npc",
   kid: "kid",
+  boy: "kid",
   vendor: "npc",
   shop: "npc",
   npc: "npc",
@@ -13454,7 +13990,7 @@ const Director = (() => {
 // ===== 逐句漫畫分鏡（序章、第一～五章、尾聲）：每一格的專屬插畫、鏡頭說明與狀聲詞 =====
 const SB = {"pro_01":{"c":"【全景建立鏡頭】暖陽斜照的學校圖書館，窗外榕樹微風輕拂，十七座造型各異的時鐘在木牆與櫃臺間安靜走動。","s":"喀嗒… 喀嗒…","t":"","w":1024,"h":576},"pro_02":{"c":"【中景人物】沈知時站在「世界的時間」展桌前屈指細數，桌上一字排開十四個掛著紙牌的小鐘。","s":"滴答、滴答…","t":"","w":1024,"h":768},"pro_03":{"c":"【對角視線引導】櫃臺後的管理員阿姨抬手指向最深處幽靜積灰的書架，知時順著她的手指望去。","s":"沙沙（書頁）","t":"","w":1024,"h":768},"pro_04":{"c":"【近景特寫】斜射光束裡塵埃飛舞，知時蹲在底層書架前抽出邊角磨白的老紅書。","s":"叩…","t":"","w":1024,"h":768},"pro_05":{"c":"【微距封面特寫】清楚呈現塔頂三圈大鐘：外圈山雨小米飛魚、中圈正月二月三月、內圈一到十二。","s":"微光閃動","t":"","w":1024,"h":1024},"pro_06":{"c":"【過肩特寫】知時指尖輕輕翻開第一頁泛黃紙張，一縷微弱金塵彷彿嘆息般升起。","s":"呼……（輕嘆）","t":"","w":1024,"h":768},"pro_07":{"c":"【仰角靜止切鏡】所有壁鐘、掛鐘與布穀鳥鐘的秒針同時卡死在同一角度，時間漣漪瞬間定格。","s":"── 停！！","t":"","w":1024,"h":768},"pro_08":{"c":"【平行靜物特寫】窗外懸空的綠榕樹葉、鍵盤上方定格的手、飲水機水桶裡凝成珠子的氣泡。","s":"（絕對無聲）","t":"","w":1024,"h":768},"pro_09":{"c":"【中景孤立構圖】整座靜止的圖書館裡唯獨知時能動，她按住胸口，驚訝地聽著自己的心跳聲。","s":"咚、咚、咚…","t":"","w":1024,"h":768},"pro_10":{"c":"【主觀視角俯拍】發熱的農民曆自動翻至空白跨頁，顯現十六個碎裂鐘面組成的「歲時圖鑑」。","s":"嘩啦啦…","t":"","w":1024,"h":768},"pro_11":{"c":"【廣角魔幻全景】金藍光風從書頁湧向整間凝結的圖書館，喚醒沈知時。","s":"沙沙…（風吹曬穀場）","t":"","w":1024,"h":768},"pro_12":{"c":"【垂直縱深跨格】知時墜入深藍夜空漩渦；最上方遠去的圖書館窗口外，那片懸空的榕樹葉終於往下飄落了一公分。","s":"呼轟——！（墜落）","t":"","w":768,"h":1024},"pro_13":{"c":"【俯視甦醒】知時在古老石階上撐起身子，頭頂是沒有太陽也沒有月亮、均勻得像無味白粥的灰白天空。","s":"……","t":"","w":1024,"h":768},"pro_14":{"c":"【遠眺海景】從鐘塔欄杆望向遠方群島，島上淡淡的炊煙全都定格在半空，紋絲不動。","s":"（海面無波）","t":"","w":1024,"h":576},"pro_15":{"c":"【極端大仰角】高不見頂的石造鐘塔直入雲霧，塔身三圈大鐘指針停在同一處，最外圈山海刻度碎裂缺失。","s":"靜寂無聲","t":"","w":768,"h":1024},"pro_16":{"c":"【背影仰視】臺階頂端背對著她的灰袍老人，衣襬沾灰拖地，手握長柄黃銅鑰匙。","s":"沙…（拖地衣襬）","t":"","w":1024,"h":768},"pro_17":{"c":"【面對面中景】瘦削老人轉過身，如放久茶水般的雙眼首次因懷裡發光的農民曆而皺起眉頭。","s":"喀…（眼神交會）","t":"","w":1024,"h":768},"pro_18":{"c":"【斜角動態】黃銅鑰匙空中旋轉，鐘塔發出深長鳴響，知時腳下石階碎成金光，再度墜向海上島嶼。","s":"鏗——！（如重門關上）","t":"","w":1024,"h":768},"pro_19":{"c":"【俯衝收尾】知時墜向雲霧下方的青山海島，手中翻開的歲時圖鑑十六格黯淡無光，頁緣浮出倒數小字。","s":"呼——（高空風聲）","t":"","w":768,"h":1024},"c2_01":{"c":"廣角平視長鏡頭：渡船緩緩靠近淺泥碼頭，兩岸長滿青苔的舊漁船斜擱泥灘，炊煙與醬油香氣在靜水古港瀰漫。","s":"","t":"","w":1024,"h":768},"c2_02":{"c":"縱深透視鏡頭：兩旁門面窄、縱深長的竹竿厝相連，紅磚砌成的騎樓柱子被幾代人肩膀磨得溫潤發亮。","s":"","t":"","w":1024,"h":768},"c2_03":{"c":"大仰角特寫：屋簷紅瓦與木雕雀替之間，巴掌大、頭頂一撮雜草的小精靈抱膝瞇眼俯視著剛到的兩人。","s":"","t":"","w":1024,"h":768},"c2_04":{"c":"街尾遠景壓迫構圖：鐵爪巨人自海面升起，胸口貼著白底黑字「拆除令」，腳邊第十七號老屋已成瓦礫。","s":"","t":"","w":1024,"h":768},"c2_05":{"c":"橫向移動長卷：街頭布莊前店後廳、藥行三百格中藥抽屜、廟口賣菜賣餅與糖葫蘆攤販人聲鼎沸。","s":"","t":"","w":1024,"h":768},"c2_06":{"c":"騎樓陰影下的靜謐雙人特寫：瓦旦蹲在地上用樹枝畫出山坡小米田與深山獵場，知時在一旁點頭傾聽。","s":"","t":"","w":1024,"h":768},"c2_07":{"c":"溫馨室內中景：木造工藝店掛滿織布與竹器木雕，白髮店主阿姨微笑迎客，簷簷好奇地站在櫃檯前。","s":"","t":"","w":1024,"h":768},"c2_08":{"c":"細膩道具特寫：牆上並排展示百步蛇木雕、賽夏閃電紋織布、泰雅菱形紋織布與達悟拼板舟船首大船之眼。","s":"","t":"","w":1024,"h":768},"c2_09":{"c":"靜止凝視長鏡頭：暖光微塵中，瓦旦背著藤背簍站在紅白菱形紋織布前久久不動，知時與簷簷在身後靜靜陪著。","s":"","t":"","w":1024,"h":768},"c2_10":{"c":"冷月夜戲仰角：巨人自海浪跨步上岸，鐵爪高舉直指掛滿竹籃的第十八號老店，整條街瓦片震動。","s":"","t":"","w":1024,"h":768},"c2_11":{"c":"動態張力特寫：簷簷躍起張開雙臂，整條街紅瓦屋簷向下伸長交織成密網封住門窗，鐵爪砸下濺出火星。","s":"","t":"","w":1024,"h":768},"c2_12":{"c":"冷灰高處俯瞰：封死的門窗不見陽光，竹籃店與藥行老闆打包離去；最高屋脊上，簷簷抱膝看著街巷，紅瓦身體漸漸褪色。","s":"","t":"","w":1024,"h":768},"c2_13":{"c":"屋脊並坐平視：知時輕輕坐在褪色簷簷身旁，手指向街尾一縷緩緩升起的溫暖白煙。","s":"","t":"","w":1024,"h":768},"c2_14":{"c":"溫暖食物特寫：街尾小店門口掛著越南文與印尼文招牌意象，鍋裡香茅魚露熱湯騰起白煙，桌上擺著粽子與春捲。","s":"","t":"","w":1024,"h":768},"c2_15":{"c":"金色陽光湧入全景：屋簷一片片收回，陽光灑滿紅磚騎樓！竹籃店老闆停步、藥行老闆放下箱子、小孩奔向糖葫蘆車、阿公擺開棋盤。","s":"","t":"","w":1024,"h":768},"c2_16":{"c":"暖黃昏熱鬧街景：紅燈籠一路亮到海邊，阿公、小孩與說著不同語言的媽媽圍桌大笑吃飯；遠方巨人胸口的「拆除令」告示開始暈開。","s":"","t":"","w":1024,"h":768},"c2_17":{"c":"震撼斜角大景：簷簷在街心撐起耀眼的騎樓光盾，鐵爪砸下毫髮無傷；笑聲震碎巨人化為港灣石堆，石縫間冒出一株發光綠芽。","s":"","t":"","w":1024,"h":768},"c2_18":{"c":"港邊暖燈近景特寫：簷簷恢復暖紅落在知時肩上，知時微笑翻開《歲時圖鑑》，頁面多出一張騎樓長街多元人群速寫。","s":"","t":"","w":1024,"h":768},"c3_01":{"c":"極高對比廣角遠景：烈日如燒紅圖釘釘在無雲天頂，層疊梯田水面反光發燙，黃瘦秧苗擠在苗床，田埂上的老農夫瞇著眼手扶斗笠焦急張望。","s":"","t":"","w":1152,"h":648},"c3_02":{"c":"仰角遠眺構圖：山丘上立著無指針巨鐘，全身黃銅齒輪的「永晝鐘獸」盤尾成圓、張開大嘴咬住太陽；近景簷簷發抖著縮進知時衣領。","s":"","t":"","w":1152,"h":864},"c3_03":{"c":"木屋室內俯角：堆滿日曆的曆書屋，紅字農曆左半與黑字陽曆右半縮在牆角哭泣；知時蹲下來想起奶奶廚房牆上的農民曆。","s":"","t":"","w":1152,"h":864},"c3_04":{"c":"柔和室內中景：瓦旦帶知時走進深山布農族部落木屋，白髮長者正從木牆上取下一塊長長的雕刻木板。","s":"","t":"","w":1152,"h":864},"c3_05":{"c":"精緻器物特寫：木板上清晰刻著小米、彎腰的人、彎月、河流與山豬圖形；瓦旦伸手輕撫刻痕，像在摸一個很老的朋友。","s":"","t":"","w":1152,"h":864},"c3_06":{"c":"溫情人物雙人鏡：窗外雲霧山嵐，長者望著低頭沉思的瓦旦，眼裡浮現一點溫柔笑意。","s":"","t":"","w":1152,"h":648},"c3_07":{"c":"開闊海灣廣角：沙灘排著紅、白、黑三色達悟拼板舟（tatala），船頭一圈圈「大船之眼」與黑雞羽飾迎向凝固海浪；達悟叔叔坐船邊望海發呆。","s":"","t":"","w":1152,"h":648},"c3_08":{"c":"船邊中景：小紅瓦精靈簷簷跳上拼板舟船舷歪頭發問，達悟叔叔伸手指向碧海，知時與瓦旦專注聆聽。","s":"","t":"","w":1152,"h":864},"c3_09":{"c":"森林山徑近景：來自南方山上的魯凱族獵人拍拍瓦旦肩膀，林間光影斑駁溫柔。","s":"","t":"","w":1152,"h":864},"c3_10":{"c":"室內暖光構圖：窗外天色仍亮，桌上一盞油燈卻溫柔點起；知時俯身寫下農夫、布農、達悟與魯凱的曆法故事，兩半小曆在角落偷偷探頭。","s":"","t":"","w":1152,"h":864},"c3_11":{"c":"暖燈雙向特寫：知時翻開紅色農民曆展示同頁並存的兩種日期，兩半小曆抬起頭來彼此對望。","s":"","t":"","w":1152,"h":864},"c3_12":{"c":"奇蹟特寫跨格：兩半小曆爬向彼此直到紙邊相碰，一道細細金光如針線走過裂縫縫合！書頁睜眼翻出「今日，立春」。","s":"","t":"","w":1152,"h":648},"c3_13":{"c":"對峙仰角：巨大黃銅齒輪鐘獸咬著太陽發出機械低吼，知時、瓦旦、簷簷與重逢的小曆迎向刺眼光芒。","s":"","t":"","w":1152,"h":864},"c3_14":{"c":"空中旋轉動態格：小曆飛上半空嘩啦啦翻頁，紅字農曆與黑字陽曆交錯旋轉成燦爛的金色巨大轉盤！","s":"","t":"","w":1152,"h":864},"c3_15":{"c":"史詩高潮橫幅：瓦旦站上大石閉眼背誦「開墾、播種、除草、收割、打獵」，每念一項轉盤轉動一格；田埂老農、拼板舟達悟叔叔與山巔魯凱獵人齊呼，金波推向鐘獸使其齒輪卡住冒煙！","s":"","t":"","w":1152,"h":648},"c3_16":{"c":"極致抒情晚霞大跨頁：鐘獸張嘴後太陽滾落海平線，天空依序染出金黃、橘紅、紫與深藍，梯田水面映著晚霞如打翻顏料，老農夫淚流滿面微笑。","s":"","t":"","w":1152,"h":648},"c3_17":{"c":"晨光希望中景：翌日太陽從東邊升起，農夫彎腰將翠綠秧苗插進水田；遠方碧藍海面，一尾銀色飛魚躍出水面在晨光裡畫出閃亮弧線。","s":"","t":"","w":1152,"h":864},"c3_18":{"c":"晨光人物特寫：知時把圖鑑遞給瓦旦，頁面上三格亮起（雅美族／達悟族飛魚季、布農族木刻畫曆、魯凱族冬天的獵季），頁緣浮出顫抖小字。","s":"","t":"","w":1152,"h":864},"c4_01":{"c":"遠景緩慢推進：高掛卻一盞未亮的紅燈籠街景、固定不變的半月、冷藍低彩度水彩，營造停滯的長夜氛圍。","s":"呼……（微鹹夜風）","t":"第 1 格｜掛滿未亮燈籠的長夜之島","w":1024,"h":768},"c4_02":{"c":"中近景攤位構圖：唯一微黃的攤燈映照著白煙與糊成一團的湯圓，簷簷好奇趴在木櫃台邊探頭。","s":"咕嚕…（濃稠蒸氣）","t":"第 2 格｜煮糊的湯圓鍋","w":1024,"h":768},"c4_03":{"c":"動感斜切中景：燈燈提著整條街唯一發光的兔子燈奔來，鏡頭特寫瓦旦僵住的臉與緊握藤背簍背帶的雙手。","s":"噠噠噠！（奔跑）","t":"第 3 格｜唯一的兔子花燈與刺耳的笑聲","w":1024,"h":768},"c4_04":{"c":"挑高廣角仰視：圓形木造大廳環繞著從一月到十二月褪成灰白的巨大壁畫，小曆飛向牆面翻動書頁。","s":"嘩啦啦（翻頁聲）","t":"第 4 格｜褪色的圓形祭典月曆館","w":1024,"h":768},"c4_05":{"c":"暖光聚焦特寫：提著銅油燈的守館老奶奶指引四月壁畫，知時懷裡的圖鑑點亮，春綠顏料自種子向外暈開。","s":"嗡——（嫩綠綻放）","t":"第 5 格｜國曆四月・邵族播種祭","w":1024,"h":768},"c4_06":{"c":"雙人互動中景：背後是歌舞歡騰的阿美族紅黑白傳統服飾圓圈壁畫，前景瓦旦沉穩拉住想跳進去的燈燈。","s":"啪！（伸手拉住）","t":"第 6 格｜七至九月・阿美族豐年祭的尊重","w":1024,"h":768},"c4_07":{"c":"雙壁畫並置構圖：左側太魯閣族金黃小米豐收、右側卑南族婦女孩子為凱旋青年戴上層層鮮花環；燈燈第一次收起玩笑認真仰望。","s":"沙沙…（金黃小米與花環）","t":"第 7 格｜十月太魯閣感恩祭與十二月卑南大獵祭","w":1024,"h":768},"c4_08":{"c":"對稱分屏壁畫特寫：左為漢人神桌拈香三牲水果，右為賽夏族竹杯酒、竹籤豬肉與糯米糕；中央燈燈低頭思索，金光自壁畫中央流瀉。","s":"亮——（色彩滲滿大廳）","t":"第 8 格｜對照的兩半壁畫・一樣的心意","w":1024,"h":768},"c4_09":{"c":"深邃長廊緩慢橫搖：燈燈提著兔子燈照亮一幅又一幅各族祭典壁畫，歲時圖鑑十六片刻度全數點亮。","s":"噹、噹、噹…（十六格連亮）","t":"第 9 格｜第二館長廊・十六族全數點亮","w":1024,"h":768},"c4_10":{"c":"強烈明暗反差仰角：墨黑無形巨影衝破木板捲走燈燈，孤零零熄滅的兔子燈掉在木地板上，眾人驚駭退後。","s":"轟裂——！！（地板碎開）","t":"第 10 格｜兔子燈熄滅・無節之影湧出","w":1024,"h":768},"c4_11":{"c":"俯視階梯與英雄背影：通往無邊漆黑的石階前，瓦旦神色沉靜堅定地綁緊藤編背簍踏在最前方，知時提著熄滅的兔子燈緊隨。","s":"緊——（拉緊背簍帶）","t":"第 11 格｜我帶路！瓦旦的平靜與胸襟","w":1024,"h":768},"c4_12":{"c":"純黑留白詩意構圖：無邊靛黑中唯有瓦旦閉目伸掌，一縷銀白微光般的糯米香線向左側飄動。","s":"呼……（微風拂過掌心）","t":"第 12 格｜山林感官・微弱的糯米香氣","w":1024,"h":768},"c4_13":{"c":"魔幻遺跡解謎鏡頭：古老石門上花燈、龍舟、供碗、滿月四格依次亮起，小曆振頁飛翔將日期歸位。","s":"喀、喀、喀、喀！","t":"第 13 格｜第一道門・農曆節日順序","w":1024,"h":768},"c4_14":{"c":"暖光廟門全景：刻有賞燈、划龍舟、吃月餅與圍爐團圓飯浮雕的紅磚門緩緩打開，簷簷得意在門前跳躍，知時與瓦旦歡呼。","s":"吱呀——（紅磚大門洞開）","t":"第 14 格｜第二道門・廟口節日習俗配對","w":1024,"h":768},"c4_15":{"c":"緊張特寫構圖：外圈月亮（農曆）、內圈太陽（國曆）的黃銅轉盤前，小曆急翻四月攔住簷簷，知時屏氣將翠金「清明」徽章嵌入內圈太陽。","s":"喀噠！（轉盤全亮）","t":"第 15 格｜第三道門・清明屬於國曆那一圈！","w":1024,"h":768},"c4_16":{"c":"滿版高潮大跨頁：燈燈衝出轉盤牢籠高舉耀眼如太陽的兔子燈，兔子、飛魚、金黃小米與花環形狀的千盞花燈匯成光河，將無節之影震成黑色紙灰！","s":"轟——千燈齊放！！","t":"第 16 格｜千燈齊放！驅散無節之影","w":1024,"h":768},"c4_17":{"c":"溫暖慶典全景：與第 1 格首尾呼應！頭頂明月渾圓，整條街紅燈籠暖黃綻放，賣湯圓阿姨笑拍額頭，鍋裡重新滾著圓潤熱騰的湯圓。","s":"亮、亮、亮…（萬家燈火）","t":"第 17 格｜月亮變圓了・滿街燈籠亮起","w":1024,"h":768},"c4_18":{"c":"月下溫柔收尾：燈燈雙手緊握竹棍指節發白地向瓦旦道歉，瓦旦微笑伸手；前景知時捧著十六格全亮卻微弱的圖鑑，頁緣浮現最後的倒數。","s":"嗡……（十六格微光脈動）","t":"第 18 格｜誠懇的道歉與微亮的十六格","w":1024,"h":768},"c5_01":{"c":"廣角寬景：貨櫃輪、車站、高樓與十幾種語言的招牌一覽無遺，五位旅人步入定格的港城大道。","s":"靜……","t":"港城全景","w":960,"h":720},"c5_02":{"c":"中景特寫：停在黃燈的號誌、半空振翅凝結的鴿子、一腳懸空且信封探出一角的綠衣送信員。","s":"定格 ──","t":"凝結的街頭一秒","w":960,"h":720},"c5_03":{"c":"極端仰角：直插雲端的四時鐘塔，塔頂灰白空白的圓盤像一隻閉上的眼睛；小曆焦急地飄在眾人眼前。","s":"無聲壓迫…","t":"閉上眼的四時鐘塔","w":960,"h":720},"c5_04":{"c":"街景平視：醫院紅十字、紅磚派出所與國小校門口的小旗子，燈燈好奇指著校門，知時溫暖微笑解說。","s":"微風凝止","t":"職業街與教師節旗幟","w":960,"h":720},"c5_05":{"c":"中景橫移：石碑紀念廣場旁展開越南河粉、印尼香料、泰國甜點、聖誕樹與新月燈攤位，簷簷飄過去輕觸招牌。","s":"輕碰招牌","t":"紀念廣場與多元市集","w":960,"h":720},"c5_06":{"c":"前景聚焦：後方是世界地球日海報與拿著氣球停在半空的兒童節孩子；前景知時手中的歲時圖鑑十六格驟然亮得更清楚。","s":"嗡——（輕震發光）","t":"地球日、兒童節與圖鑑共鳴","w":960,"h":720},"c5_07":{"c":"弧形長鏡頭：沿著四時鐘塔旋轉石階盤旋而上，四扇拱窗各自映出千願之島、簷下長街、晨昏之田與長夜之島。","s":"踏、踏、踏……","t":"旋轉石階・四座島的窗","w":960,"h":720},"c5_08":{"c":"冷暗對峙構圖：巨大靜止齒輪與空蕩外圈前，背對眾人的灰袍寂鐘公緊握黃銅鑰匙；燈燈臉色發白卻抬起頭不躲開。","s":"沉重靜默","t":"頂層大廳・寂鐘公背影","w":960,"h":720},"c5_09":{"c":"深情特寫：寂鐘公轉身露出佈滿皺紋、毫無兇狠卻深沉疲憊的臉龐，將黃銅鑰匙舉向機芯中央鎖孔。","s":"叮（鑰匙舉起）","t":"守鐘人的傷痛與鑰匙","w":960,"h":720},"c5_10":{"c":"人物中近景：知時緊抱農民曆、眼神清澈堅定；腳旁的簷簷低下頭又抬起來用力點頭。","s":"咚、咚（心跳）","t":"知時的堅定回應","w":960,"h":720},"c5_11":{"c":"熱血雙人主鏡：燈燈上前舉起兔子燈，瓦旦從背簍取出圖鑑高舉向空蕩刻度圈，迸發出十六道色彩各異的光芒。","s":"嗡——（十六光齊亮）","t":"燈燈的坦白與瓦旦舉起圖鑑","w":960,"h":720},"c5_12":{"c":"華麗魔法全景：十六道彩光攜著彩虹橋、飛魚、小米與花環剪影飛射而出，一片一片嵌進機芯最外圈。","s":"刷——！點亮山稜之火！","t":"十六道族祭之光嵌回外圈","w":960,"h":720},"c5_13":{"c":"過肩窗景：知時奔至石拱窗邊俯瞰暮色海灣，四座島的船隊並肩駛來——農人牧師與部落族人、揮勺湯店阿姨、布農長者與達悟拼板舟、滿船花燈的老奶奶。","s":"歡呼、歌聲、花燈亮！","t":"窗外駛來的四島花船","w":960,"h":720},"c5_14":{"c":"壯闊海天遠景：港灣花船的歌聲、舂石音、燈火與小米光芒化作璀璨金色絲帶，盤旋升空鑽入四時鐘塔頂端。","s":"悠揚共鳴 ──","t":"飛上塔頂的萬家燈火與歌聲","w":960,"h":720},"c5_15":{"c":"巨幅齒輪特寫：外圈十六族、中圈國曆、內圈農曆各走各的速度卻完美咬合，黃銅鑰匙輕輕滑落木地板。","s":"── 喀。","t":"三圈咬合・喀。","w":960,"h":720},"c5_16":{"c":"溫暖金色中景：寂鐘公將鑰匙掛回等了多年的舊釘子，皺紋擠在一起露出如揉過又攤平舊紙般的微笑。","s":"輕掛 ── 微笑","t":"掛回老釘子的鑰匙與微笑","w":960,"h":720},"c5_17":{"c":"晴朗日常插畫：復位的鐘塔下，灰袍老人慢悠悠領著遊客與孩子走過熱鬧長街，津津有味地介紹各族祭典與節日。","s":"陽光滿街・笑語熙攘","t":"後來的灰袍導覽員","w":960,"h":720},"c5_18":{"c":"催淚送別大景：小曆翻開終頁，溫暖光柱從知時腳底升起包圍她的膝蓋與雙手；瓦旦笑著揮手，如千願之島初見那天。","s":"嘩啦啦 → 金光包覆","t":"四時鐘已復位・揮手道別","w":960,"h":720},"epi_01":{"c":"微距特寫鏡頭：呼應序章懸停半空的榕樹葉，在金色午後微塵中輕輕飄落木窗台，宣告時間重啟。","s":"滴答。","t":"第 01 格｜特寫・落葉","w":1024,"h":768},"epi_02":{"c":"廣角室內景：延續序章同一間圖書室與磨石子地板，知時凝視空空的雙手，滿牆時鐘齊步走動。","s":"喀嗒、喀嗒…（如細雨）","t":"第 02 格｜中遠景・十七座時鐘","w":1024,"h":768},"epi_03":{"c":"平視中景：飲水機氣泡咕嚕升起，館員阿姨從凝結中回到日常，輕鬆拉回現實節奏。","s":"沙啦（翻報紙）","t":"第 03 格｜中景・櫃台的呼喚","w":1024,"h":768},"epi_04":{"c":"人物表情與手腕雙焦特寫：經歷五座島嶼的壯闊旅程，在現實裡卻僅僅走過一秒，留下宮崎駿式的魔幻餘韻。","s":"滴答（一格）","t":"第 04 格｜特寫・手錶秒針","w":1024,"h":768},"epi_05":{"c":"低角度柔光鏡頭：空蕩木板散發微弱琥珀金光，溫柔證明歲時群島並非一場夢。","s":"暖……","t":"第 05 格｜低角度・書架餘溫","w":1024,"h":768},"epi_06":{"c":"開闊大遠景轉場：高聳積雲、老榕樹與飄揚彩旗的台灣小學晨景，將視角由靜謐室內切換至明亮校園。","s":"呼呼（晨風旗幟）","t":"第 06 格｜遠景・文化週早晨","w":1024,"h":768},"epi_07":{"c":"明亮教室全景：建立教室空間、座位與窗景方位，讓接下來每格鏡頭切換都維持精準空間連貫性。","s":"叩叩（粉筆聲）","t":"第 07 格｜教室中景・黑板題目","w":1024,"h":768},"epi_08":{"c":"水彩幻燈疊景：以雲霧畫中畫呈現圍爐火鍋、月下烤肉與新住民家鄉服飾，呼應第五章的多元共融。","s":"啪啪啪（掌聲）","t":"第 08 格｜水彩蒙太奇・多元節日分享","w":1024,"h":768},"epi_09":{"c":"景深焦點構圖：陽光與樹影落在男孩課桌上，後座知時專注凝望，悄悄醞釀下一幕的溫柔力量。","s":"沙（椅腳輕響）","t":"第 09 格｜側景・窗邊安靜的男生","w":1024,"h":768},"epi_10":{"c":"中近景特寫：捕捉男孩微微蜷縮的手指與手腕上的傳統織紋手環，傳遞既緊張又珍視家族記憶的心情。","s":"緊……","t":"第 10 格｜近景・緊捏衣角","w":1024,"h":768},"epi_11":{"c":"左右對比構圖：左方低頭偷笑的同學與右方沐浴陽光、筆直舉起右手的知時形成鮮明視覺反轉。","s":"噗哧… → 唰！（舉手）","t":"第 11 格｜張力雙焦・偷笑與舉手","w":1024,"h":768},"epi_12":{"c":"過肩呼應鏡頭：知時的話正是她在歲時群島學會的尊重；男孩鬆開衣角、挺直肩膀的瞬間成為現實世界最動人的高潮。","s":"溫暖滿室","t":"第 12 格｜過肩鏡頭・站直的身影","w":1024,"h":768},"epi_13":{"c":"細膩情緒特寫：芥末黃外套口袋旁泛起一圈幾乎不可見的金色微光漣漪，知時露出會心微笑。","s":"嗡……（輕輕一震）","t":"第 13 格｜特寫・口袋裡的微光","w":1024,"h":768},"epi_14":{"c":"宏偉夢幻全景：轉動中的四時鐘塔俯瞰著紅磚騎樓長街，微笑導覽的寂鐘公與屋簷上探頭的簷簷同框重現。","s":"喀、喀（和諧運轉）","t":"第 14 格｜遠景・三圈鐘塔與導覽長街","w":1024,"h":768},"epi_15":{"c":"左右對映水彩雙景：左方燈燈虛心向部落長老請教祭典規矩，右方瓦旦在雅外奶奶地機織布機旁凝望遠山。","s":"喀噠、喀噠（織布機）","t":"第 15 格｜雙景・燈燈學規矩與瓦旦候季","w":1024,"h":768},"epi_16":{"c":"視角拉出教室木窗：翠綠與微黃的榕樹葉隨風飛越紅土跑道與操場，呼應全書開頭凝止於窗外的那片葉子。","s":"沙沙……（葉舞長風）","t":"第 16 格｜窗外大景・微風吹過操場","w":1024,"h":768},"epi_17":{"c":"左右漸層季節轉場：左半深秋初冬搖曳的銀白芒草，自然過渡至右半春雨後的嫩綠梯田、櫻花與油桐花雨。","s":"四季更迭","t":"第 17 格｜詩意長卷・冬去春來","w":1024,"h":768},"epi_18":{"c":"史詩級治癒收尾：知時倚在窗邊微笑望向廣闊藍天，雲端浮現轉動的四時鐘塔、銀色飛魚與揮手的小曆，為全書畫下永恆句點。","s":"滴答・全書完","t":"第 18 格｜終章跨頁・時間，正在走","w":1024,"h":768},"c1_01":{"c":"中景微俯拍：知時撐起身子望向山腰竹屋與石板屋，屋簷下金黃小米穗紋風不動。","s":"靜寂……","t":"第 1 格｜墜落山坡","w":1024,"h":768},"c1_02":{"c":"平視雙人特寫：突顯瓦旦深褐色皮膚、藤編背簍與紅白交錯的泰雅菱形紋無袖背心。","s":"沙沙…","t":"第 2 格｜石上少年","w":1024,"h":768},"c1_03":{"c":"遠景眺望：瓦旦跳下石頭指向海面鐘塔剪影，山下稻田、紅瓦小廟與小鎮盡收眼底。","s":"咚——（遠方記憶回響）","t":"第 3 格｜千願之島與靜默令","w":1024,"h":768},"c1_04":{"c":"橫向行進鏡頭：左岸溪邊凝在半空的水花與孩童，右方舉著火柴靜止點爐火的長者，知時與瓦旦神情凝重走過。","s":"定格……","t":"第 4 格｜凝結如玻璃珠的水花","w":1024,"h":768},"c1_05":{"c":"強烈仰角鏡頭：三層樓高沒有五官、只刻一道緊閉直線嘴巴的灰色巨像，腳下釘著冷硬木牌。","s":"壓迫……","t":"第 5 格｜三層樓高無臉石像","w":1024,"h":768},"c1_06":{"c":"廣角衝突全景：東邊紅瓦小廟農人、南邊白牆教堂鎮民、北邊部落族人彼此爭吵，金色聲絲被石像吸入口縫。","s":"嘶——！（吸聲長高）","t":"第 6 格｜被吃掉的責怪之聲","w":1024,"h":768},"c1_07":{"c":"暖黃煤油燈室內夜景：雅外奶奶端坐傳統水平背帶地機織布機前，瓦旦跪地遞上熱地瓜，奶奶手指微顫。","s":"微顫……","t":"第 7 格｜膝上的烤地瓜","w":1024,"h":768},"c1_08":{"c":"抒情雙層意象：前景低頭落寞的瓦旦與靜靜傾聽的知時，背景夜空浮現如夢似幻的泰雅彩虹橋與遠方祖先。","s":"夜風微涼…","t":"第 8 格｜彩虹橋與少年的迷惘","w":1024,"h":768},"c1_09":{"c":"油燈近距離特寫：織布機上紅白相間的菱形織紋彷彿一隻隻溫柔注視的眼睛，知時伸手輕指，瓦旦一愣。","s":"叮！（靈光乍現）","t":"第 9 格｜睜著的眼睛","w":1024,"h":768},"c1_10":{"c":"清晨暖光中景：部落與鎮民合建的白牆教堂嵌著整排紅白菱形紋，牧師在木門前溫和微笑。","s":"晨霧微光…","t":"第 10 格｜牆上的祖先之眼","w":1024,"h":768},"c1_11":{"c":"紅瓦小廟庭院：無煙的石香爐前，戴斗笠拿掃把的廟公阿伯沒好氣揮手，知時湊前傾聽。","s":"揮手！","t":"第 11 格｜冷掉的香爐","w":1024,"h":768},"c1_12":{"c":"雙聯文化畫幅：左為排灣族大姊講述高竹竿刺球迎接祖靈的「五年祭」；右為鄒族爺爺講述「庫巴」男子聚會所「戰祭」。","s":"悠遠歌聲…","t":"第 12 格｜五年祭與庫巴戰祭","w":1024,"h":768},"c1_13":{"c":"傍晚廣場全景：知時站立於巨像陰影正中央，依序面向小廟阿伯、教堂牧師與瓦旦發問，雲層透出金光。","s":"晚霞破雲…","t":"第 13 格｜石像陰影下的提問","w":1024,"h":768},"c1_14":{"c":"中景溫情焦點：戴斗笠阿伯彆扭踏出第一步與部落大哥握手，廣場三面問候聲化作金絲飄升。","s":"嗡嗡（溫暖問候如蛙鳴連片）","t":"第 14 格｜第一步的握手","w":1024,"h":768},"c1_15":{"c":"震撼動作跨格：金亮問候從石縫灌入，三層樓巨像由內而外龜裂崩塌，碎石中央透出耀眼彩虹金光。","s":"轟隆——！！","t":"第 15 格｜悶雷落下・巨像碎裂","w":1024,"h":768},"c1_16":{"c":"黃昏暖光雙焦點：知時捧起刻有山雲彩虹的弧形碎片點亮圖鑑三格，山上竹屋傳來金色織布音波，瓦旦震驚回首。","s":"嘩啦！ → 喀噠、喀噠…","t":"第 16 格｜彩虹碎片與山谷木響","w":1024,"h":768},"c1_17":{"c":"金陽滿溢院落：雅外奶奶推著木梭溫柔微笑，滿頭大汗跑回來的瓦旦跪坐身旁用力點頭，知時微笑見證。","s":"喀噠、喀噠（一來一回）","t":"第 17 格｜奶奶教你分線","w":1024,"h":768},"c1_18":{"c":"繁星夜景收尾：瓦旦背起整理好的藤編背簍堅定站在知時面前，知時微笑翻開發光圖鑑，頁緣顯示「四時鐘，尚餘三十刻」。","s":"蟲鳴輕響…（尚餘三十刻）","t":"第 18 格｜星夜啟程・尚餘三十刻","w":1024,"h":768}};
 // 每段劇情的每一句，對應到哪一格分鏡（null＝沿用場景鏡頭）
-const SB_LINE = {"pro":[null,"pro_01","pro_02","pro_02","pro_03","pro_03","pro_03","pro_04","pro_05","pro_06","pro_07","pro_07","pro_08","pro_08","pro_09","pro_09","pro_10","pro_10","pro_11","pro_11","pro_11","pro_11","pro_12","pro_12","pro_12","pro_12","pro_13","pro_13","pro_14","pro_15","pro_15","pro_16","pro_16","pro_16","pro_16","pro_16","pro_17","pro_17","pro_17","pro_17","pro_17","pro_17","pro_17","pro_18","pro_18","pro_18","pro_19","pro_19","pro_19"],"c1_intro":["c1_01","c1_01","c1_01","c1_01","c1_01"],"c1_intro2":["c1_02","c1_02","c1_02","c1_02","c1_03","c1_03","c1_03","c1_03","c1_03","c1_03","c1_04","c1_04","c1_05","c1_05","c1_05","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06"],"c1_pre":["c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13"],"c1_win":["c1_14","c1_14","c1_14","c1_14","c1_14","c1_15","c1_15","c1_15","c1_16","c1_16","c1_16","c1_16","c1_16","c1_16","c1_17","c1_17","c1_17","c1_17","c1_18","c1_18","c1_18","c1_18"],"c1_s_grandma":["c1_07","c1_07","c1_07","c1_07","c1_08","c1_08","c1_08","c1_09","c1_09","c1_09"],"c1_s_pastor":["c1_10","c1_10","c1_10","c1_10","c1_10","c1_10"],"c1_s_temple":["c1_11","c1_11","c1_11","c1_11","c1_11"],"c1_s_paiwan":["c1_12","c1_12"],"c1_s_tsou":["c1_12","c1_12"],"c2_intro":["c2_01","c2_01","c2_01","c2_01","c2_01","c2_02","c2_02","c2_02","c2_03","c2_03","c2_03","c2_03","c2_03","c2_03","c2_04","c2_04","c2_04","c2_04","c2_04","c2_04"],"c2_pre":["c2_16","c2_16","c2_16","c2_16","c2_04","c2_04","c2_17","c2_17","c2_17"],"c2_win":["c2_17","c2_17","c2_17","c2_17","c2_18","c2_18","c2_18","c2_18","c2_18","c2_18","c2_18"],"c2_s_yan":["c2_05","c2_05","c2_05","c2_05","c2_05","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06"],"c2_s_craft":["c2_07","c2_08","c2_08","c2_08","c2_09","c2_10","c2_10","c2_11","c2_11","c2_11","c2_11","c2_11"],"c2_s_basket":["c2_12","c2_12","c2_12","c2_12"],"c2_s_yan2":["c2_12","c2_12","c2_13","c2_13","c2_13","c2_13","c2_13","c2_13"],"c2_s_soup":["c2_14","c2_14","c2_14","c2_14","c2_14","c2_14","c2_15","c2_15","c2_15","c2_15"],"c3_intro":["c3_01","c3_01","c3_01","c3_01","c3_01","c3_01","c3_01","c3_02","c3_02","c3_02","c3_02"],"c3_pre":["c3_13","c3_13","c3_14","c3_14","c3_14","c3_14","c3_14","c3_15","c3_15"],"c3_win":["c3_15","c3_15","c3_16","c3_15","c3_15","c3_15","c3_09","c3_15","c3_16","c3_16","c3_16","c3_16","c3_17","c3_18","c3_10","c3_10","c3_18","c3_18","c3_18","c3_18","c3_18","c3_18"],"c3_s_li":["c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03"],"c3_s_bunun":["c3_04","c3_04","c3_05","c3_05","c3_05","c3_05","c3_05","c3_06","c3_06","c3_06","c3_06"],"c3_s_tao":["c3_07","c3_07","c3_07","c3_07","c3_07","c3_08","c3_08","c3_08","c3_08","c3_08"],"c3_s_rukai":["c3_09","c3_09","c3_09","c3_09"],"c3_s_li2":["c3_10","c3_10","c3_10","c3_11","c3_11","c3_11","c3_11","c3_11","c3_12","c3_12","c3_12","c3_12","c3_12"],"c4_intro":["c4_01","c4_01","c4_01","c4_02","c4_02","c4_02","c4_02","c4_03","c4_03","c4_03","c4_03"],"c4_pre":["c4_16","c4_10","c4_16","c4_16","c4_16"],"c4_win":["c4_16","c4_16","c4_16","c4_16","c4_17","c4_17","c4_17","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18"],"c4_hall2":["c4_08","c4_08","c4_09","c4_09","c4_09","c4_09","c4_09"],"c4_taken":["c4_09","c4_10","c4_10","c4_10","c4_10","c4_10","c4_10","c4_10","c4_11","c4_11","c4_11","c4_11","c4_11","c4_11","c4_11","c4_12","c4_12","c4_12","c4_12","c4_12","c4_12","c4_12","c4_13"],"c4_s_deng":["c4_03","c4_03","c4_03","c4_03"],"c4_s_keeper":["c4_04","c4_04","c4_04","c4_04","c4_04","c4_05","c4_05"],"c4_m_thao":["c4_05","c4_05","c4_05"],"c4_m_thao_after":["c4_05"],"c4_m_amis":["c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06"],"c4_m_truku":["c4_07","c4_07"],"c4_m_puyuma":["c4_07","c4_07","c4_07","c4_07","c4_07"],"c4_m_saisiyat":["c4_08","c4_08","c4_08","c4_06","c4_08","c4_08","c4_08"],"c4_m_seediq":["c4_07"],"c4_m_kana":["c4_09","c4_09"],"c4_p1_intro":["c4_13","c4_13"],"c4_p1_win":["c4_13"],"c4_p2_intro":["c4_14","c4_14"],"c4_p2_win":["c4_14"],"c4_p3_intro":["c4_15","c4_15","c4_15","c4_15","c4_15","c4_15"],"c4_p3_win":["c4_15","c4_15"],"c5_intro":["c5_01","c5_01","c5_02","c5_03","c5_03","c5_04"],"c5_pre":["c5_07","c5_07","c5_07","c5_07","c5_08","c5_08","c5_08","c5_08","c5_08","c5_08","c5_08","c5_08","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_08","c5_10"],"c5_win":["c5_11","c5_11","c5_11","c5_11","c5_11","c5_11","c5_11","c5_11","c5_12","c5_12","c5_12","c5_12","c5_12","c5_13","c5_13","c5_13","c5_13","c5_14","c5_14","c5_14","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_16","c5_16","c5_16","c5_16","c5_17","c5_17","c5_17","c5_17","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18"],"c5_s_teacher5":["c5_04","c5_04","c5_04","c5_04","c5_04","c5_04"],"c5_s_monument":["c5_05"],"c5_s_vendor":["c5_05","c5_05","c5_05","c5_05"],"c5_s_kid":["c5_06","c5_06","c5_06","c5_06","c5_06","c5_06"],"epi":[null,"epi_01","epi_01","epi_02","epi_03","epi_03","epi_04","epi_05","epi_06","epi_07","epi_08","epi_09","epi_10","epi_10","epi_11","epi_11","epi_12","epi_12","epi_13","epi_13","epi_14","epi_15","epi_16","epi_17","epi_18"]};
+const SB_LINE = {"pro":[null,"pro_01","pro_02","pro_02","pro_03","pro_03","pro_03","pro_04","pro_05","pro_06","pro_07","pro_07","pro_08","pro_08","pro_09","pro_09","pro_10","pro_10","pro_11","pro_11","pro_11","pro_11","pro_12","pro_12","pro_12","pro_12","pro_13","pro_13","pro_14","pro_15","pro_15","pro_16","pro_16","pro_16","pro_16","pro_16","pro_17","pro_17","pro_17","pro_17","pro_17","pro_17","pro_17","pro_18","pro_18","pro_18","pro_19","pro_19","pro_19"],"c1_intro":["c1_01","c1_01","c1_01","c1_01","c1_01"],"c1_intro2":["c1_02","c1_02","c1_02","c1_02","c1_03","c1_03","c1_03","c1_03","c1_03","c1_03","c1_04","c1_04","c1_05","c1_05","c1_05","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06","c1_06"],"c1_pre":["c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13","c1_13"],"c1_win":["c1_14","c1_14","c1_14","c1_14","c1_14","c1_15","c1_15","c1_15","c1_16","c1_16","c1_16","c1_16","c1_16","c1_16","c1_17","c1_17","c1_17","c1_17","c1_18","c1_18","c1_18","c1_18"],"c1_s_grandma":["c1_07","c1_07","c1_07","c1_07","c1_08","c1_08","c1_08","c1_09","c1_09","c1_09"],"c1_s_pastor":["c1_10","c1_10","c1_10","c1_10","c1_10","c1_10"],"c1_s_temple":["c1_11","c1_11","c1_11","c1_11","c1_11"],"c1_s_paiwan":["c1_12","c1_12"],"c1_s_tsou":["c1_12","c1_12"],"c2_intro":["c2_01","c2_01","c2_01","c2_01","c2_01","c2_02","c2_02","c2_02","c2_03","c2_03","c2_03","c2_03","c2_03","c2_03","c2_04","c2_04","c2_04","c2_04","c2_04","c2_04"],"c2_pre":["c2_16","c2_16","c2_16","c2_16","c2_04","c2_04","c2_17","c2_17","c2_17"],"c2_win":["c2_17","c2_17","c2_17","c2_17","c2_18","c2_18","c2_18","c2_18","c2_18","c2_18","c2_18"],"c2_s_yan":["c2_05","c2_05","c2_05","c2_05","c2_05","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06","c2_06"],"c2_s_craft":["c2_07","c2_08","c2_08","c2_08","c2_09","c2_10","c2_10","c2_11","c2_11","c2_11","c2_11","c2_11"],"c2_s_basket":["c2_12","c2_12","c2_12","c2_12"],"c2_s_yan2":["c2_12","c2_12","c2_13","c2_13","c2_13","c2_13","c2_13","c2_13"],"c2_s_soup":["c2_14","c2_14","c2_14","c2_14","c2_14","c2_14","c2_15","c2_15","c2_15","c2_15"],"c3_intro":["c3_01","c3_01","c3_01","c3_01","c3_01","c3_01","c3_01","c3_02","c3_02","c3_02","c3_02"],"c3_pre":["c3_13","c3_13","c3_14","c3_14","c3_14","c3_14","c3_14","c3_15","c3_15"],"c3_win":["c3_15","c3_15","c3_15","c3_15","c3_15","c3_15","c3_09","c3_15","c3_16","c3_16","c3_16","c3_16","c3_17","c3_18","c3_18","c3_18","c3_18","c3_18","c3_18","c3_18","c3_18","c3_18"],"c3_s_li":["c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03","c3_03"],"c3_s_bunun":["c3_04","c3_04","c3_05","c3_05","c3_05","c3_05","c3_05","c3_06","c3_06","c3_06","c3_06"],"c3_s_tao":["c3_07","c3_07","c3_07","c3_07","c3_07","c3_08","c3_08","c3_08","c3_08","c3_08"],"c3_s_rukai":["c3_09","c3_09","c3_09","c3_09"],"c3_s_li2":["c3_10","c3_10","c3_10","c3_11","c3_11","c3_11","c3_11","c3_11","c3_12","c3_12","c3_12","c3_12","c3_12"],"c4_intro":["c4_01","c4_01","c4_01","c4_02","c4_02","c4_02","c4_02","c4_03","c4_03","c4_03","c4_03"],"c4_pre":["c4_10","c4_10","c4_16","c4_16","c4_16"],"c4_win":["c4_16","c4_16","c4_16","c4_16","c4_17","c4_17","c4_17","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18","c4_18"],"c4_hall2":["c4_08","c4_08","c4_09","c4_09","c4_09","c4_09","c4_09"],"c4_taken":["c4_09","c4_10","c4_10","c4_10","c4_10","c4_10","c4_10","c4_10","c4_11","c4_11","c4_11","c4_11","c4_11","c4_11","c4_11","c4_12","c4_12","c4_12","c4_12","c4_12","c4_12","c4_12","c4_13"],"c4_s_deng":["c4_03","c4_03","c4_03","c4_03"],"c4_s_keeper":["c4_04","c4_04","c4_04","c4_04","c4_04","c4_05","c4_05"],"c4_m_thao":["c4_05","c4_05","c4_05"],"c4_m_thao_after":["c4_05"],"c4_m_amis":["c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06","c4_06"],"c4_m_truku":["c4_07","c4_07"],"c4_m_puyuma":["c4_07","c4_07","c4_07","c4_07","c4_07"],"c4_m_saisiyat":["c4_08","c4_08","c4_08","c4_06","c4_08","c4_08","c4_08"],"c4_m_seediq":["c4_07"],"c4_m_kana":["c4_09","c4_09"],"c4_p1_intro":["c4_13","c4_13"],"c4_p1_win":["c4_13"],"c4_p2_intro":["c4_14","c4_14"],"c4_p2_win":["c4_14"],"c4_p3_intro":["c4_15","c4_15","c4_15","c4_15","c4_15","c4_15"],"c4_p3_win":["c4_15","c4_15"],"c5_intro":["c5_01","c5_01","c5_02","c5_03","c5_03","c5_04"],"c5_pre":["c5_07","c5_07","c5_07","c5_07","c5_08","c5_08","c5_08","c5_08","c5_08","c5_08","c5_08","c5_08","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_09","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_10","c5_09","c5_09","c5_10"],"c5_win":["c5_11","c5_11","c5_11","c5_11","c5_11","c5_11","c5_11","c5_11","c5_12","c5_12","c5_12","c5_12","c5_12","c5_13","c5_13","c5_13","c5_13","c5_14","c5_14","c5_14","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_15","c5_16","c5_16","c5_16","c5_16","c5_17","c5_17","c5_17","c5_17","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18","c5_18"],"c5_s_teacher5":["c5_04","c5_04","c5_04","c5_04","c5_04","c5_04"],"c5_s_monument":["c5_05"],"c5_s_vendor":["c5_05","c5_05","c5_05","c5_05"],"c5_s_kid":["c5_06","c5_06","c5_06","c5_06","c5_06","c5_06"],"epi":[null,"epi_01","epi_01","epi_02","epi_03","epi_03","epi_04","epi_05","epi_06","epi_07","epi_08","epi_09","epi_10","epi_10","epi_11","epi_11","epi_12","epi_12","epi_13","epi_13","epi_14","epi_15","epi_16","epi_17","epi_18"]};
 
 
 // ==== ui\12_dialog_quiz.js ====
@@ -14168,7 +14704,7 @@ const Dialog = (() => {
          (m.className = f.right ? "right" : ""),
          (m.style.visibility = "visible"))
        : p
-         ? ((m.innerHTML = Art.monster(MONSTERS[t.slice(5)].art)), (m.className = ""), (m.style.visibility = "visible"))
+         ? ((m.innerHTML = Art.portrait(t.slice(5), f.mood || "normal", G.fullLook())), (m.className = ""), (m.style.visibility = "visible"))
          : ((m.innerHTML = ""), (m.style.visibility = "hidden")));
    const y = G.fillName(i),
     b = $("#dlgText");
@@ -15228,7 +15764,7 @@ const Battle = (() => {
      1 === s.length && a(s[0]));
    });
   }
-  const C = { light: "beam", refl: "mirror", heal: "heal", renew: "wind", eco: "bulb", elec: "bolt" },
+  const C = { truth: "truth", faith: "faith", street: "street", nature: "nature", fest: "fest", heal: "heal", light: "beam", refl: "mirror", renew: "wind", eco: "bulb", elec: "bolt" },
    R = (t, e, a, s, o) =>
     `<button class="mi pbtn" data-c="${t}" ${o || ""}><span class="pb-ic">${PaperUI.icon(a, 40)}</span><span class="pb-tx">${e}</span>${s || ""}</button>`;
   async function H(e, a, s) {
@@ -15353,6 +15889,7 @@ const Battle = (() => {
      Engine.renderer && Battle3D.active
       ? await Battle3D.heroAttack(e, r.t, f, s ? d.col : "#9aa4b8", () =>
          q(r.t, c.d, c.kind, s, "phys" === o ? d.el : o),
+         "phys" === o ? d.el : o,
         )
       : await q(r.t, c.d, c.kind, s, o),
      a.dead || "miss" === c.kind || (await I(a, o)),
@@ -15370,7 +15907,7 @@ const Battle = (() => {
         a = G.state.members[t];
        a.hp <= 0 && -1 !== r.t && (a.hp = 1);
        const s = Math.round(e.hp * n.pow) + 4;
-       ((a.hp = Math.min(e.hp, a.hp + s)), Engine.renderer && Battle3D.heal(t));
+       ((a.hp = Math.min(e.hp, a.hp + s)), Engine.renderer && Battle3D.heal(t, r.k));
       }),
       g(m(e, r.k), t.length > 1),
       Engine.renderer && Battle3D.active && Battle3D.focus(e, 4),
@@ -15408,7 +15945,7 @@ const Battle = (() => {
      (await q(t, e.d, e.kind, f, n.el),
       "weak" === e.kind ? (u = "weak") : "resist" === e.kind && "weak" !== u && (u = "resist"));
     };
-    if (Engine.renderer && Battle3D.active) await Battle3D.cast(e, p, n.el, k, y);
+    if (Engine.renderer && Battle3D.active) await Battle3D.cast(e, p, n.el, k, y, null, r.k);
     else for (const t of p) await k(t);
     for (const s of p) {
      const o = t.foes[s],
@@ -15732,7 +16269,7 @@ const Battle = (() => {
      let d = Math.round(Math.max(1, e.md.atk * z(e) * 1.6 - 0.4 * i.def));
      j("beam", s) && ((d = Math.round(d / 2)), b("護身裝備擋住了一半的光束！"));
      t.buff.def > 0 && (d = Math.round(0.65 * d));
-     Engine.renderer && (await Battle3D.beam(s, e.i, 10115839, !0));
+     Engine.renderer && (await Battle3D.beam(s, e.i, 10115839, !0, 1, e.id));
      ((r.hp = Math.max(0, r.hp - d)), Music.sfx("hurt"), Engine.renderer && Battle3D.partyHurt(s));
      (c(), M(s, String(d), "hurt"), b(`${foeMoveNames(e)[1]}擊中 ${G.memberName(s)}！`), await a(800));
     })(e, n));
@@ -15746,7 +16283,7 @@ const Battle = (() => {
      (b(`${e.md.name} 使出「${foeMoveNames(e)[2]}」！`),
       g(foeMoveNames(e)[2], !0, !0),
       Music.sfx("charge"),
-      Engine.renderer ? await Battle3D.quake(e.i, o ? "elec" : n ? "fire" : "smoke") : await a(600));
+      Engine.renderer ? await Battle3D.quake(e.i, o ? "elec" : n ? "fire" : "smoke", e.id) : await a(600));
      for (const a of s()) {
       const s = G.stats(a),
        o = G.state.members[a];
@@ -15774,7 +16311,7 @@ const Battle = (() => {
      const o = foeMoveNames(e)[2];
      (b(`${e.md.name} 使出「${o}」，衝擊波掃向全隊！`),
       g(o, !0, !0),
-      Engine.renderer ? await Battle3D.quake(e.i, "dark") : await a(500));
+      Engine.renderer ? await Battle3D.quake(e.i, "dark", e.id) : await a(500));
      for (const a of s()) {
       const s = G.stats(a),
        o = G.state.members[a];
@@ -15795,7 +16332,7 @@ const Battle = (() => {
     p = foeMoveNames(e);
    (b(`${e.md.name} 使出「${f ? p[1] : p[0]}」，攻擊 ${G.memberName(n)}！`),
     g(f ? p[1] : p[0], !1, !0),
-    Engine.renderer && (f ? await Battle3D.foeShot(o, n, "dark") : (await Battle3D.foeLunge(o, n), Battle3D.claw(n))),
+    Engine.renderer && (f ? await Battle3D.foeShot(o, n, "dark", e.id) : (await Battle3D.foeLunge(o, n), Battle3D.claw(n, e.id))),
     (mem.hp = Math.max(0, mem.hp - d)),
     Music.sfx("hurt"),
     Engine.renderer && Battle3D.partyHurt(n, "dark"),
@@ -17250,6 +17787,26 @@ const PaperUI = (() => {
     bolt: () =>
      a("M27,3 L11,26 L22,26 L17,45 L38,18 L26,18 L32,3 Z", "#f7e24a") +
      a("M27,3 L32,3 L26,18 L22,18 Z", "#fff4a8", { lit: 1, line: 1 }),
+    truth: () =>
+     a("M10,38 L32,8 L40,14 L18,42 L8,44 Z", "#f0c24e") +
+     a("M32,8 L36,4 L43,10 L40,14 Z", "#d96a4a", { lit: 0.7 }) +
+     a("M37,24 l2,4.5 4.5,2 -4.5,2 -2,4.5 -2,-4.5 -4.5,-2 4.5,-2 Z", "#fff3a0", { lit: 0.9, line: 1.1 }),
+    faith: () =>
+     a("M24,6 C32,6 37,13 38,26 L42,34 L6,34 L10,26 C11,13 16,6 24,6 Z", "#e2b858") +
+     a(n(24, 37, 4), "#c98a34", { lit: 0.8 }) +
+     a("M24,13 L31,21 L24,29 L17,21 Z", "#c95a4a", { lit: 0.7, line: 1.2 }),
+    street: () =>
+     a("M6,20 L24,8 L42,20 L38,24 L24,14 L10,24 Z", "#c95a3e") +
+     a("M11,22 H37 V42 H11 Z", "#e8d6b0") +
+     a("M18,28 H30 V42 H18 Z", "#8f5f3c", { lit: 0.8 }),
+    nature: () =>
+     a("M10,38 C8,20 22,8 40,8 C40,26 28,38 10,38 Z", "#7cc66a") +
+     s("M12,36 C20,28 28,20 36,12", 1.5, "#3f7a3a") +
+     s("M8,16 Q16,12 22,17", 1.6, "#6fb0d8"),
+    fest: () =>
+     a("M19,7 H29 V11 H19 Z M19,37 H29 V41 H19 Z", "#4a2e1c") +
+     a("M24,11 C34,11 38,18 38,24 C38,30 34,37 24,37 C14,37 10,30 10,24 C10,18 14,11 24,11 Z", "#e0503e") +
+     a(n(24, 24, 6), "#ffd870", { lit: 0.8, line: 1 }),
     talk: () =>
      a("M5,8 L43,8 L43,32 L22,32 L12,42 L14,32 L5,32 Z", "#d9ecc8") + o(15, 20, 2.4) + o(24, 20, 2.4) + o(33, 20, 2.4),
     run: () =>

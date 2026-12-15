@@ -1568,7 +1568,7 @@ const MonModel = (() => {
      parts = {};
     n.traverse((t) => {
      const nm = (t.name || "").toLowerCase();
-     if ("wingl" === nm || "wingr" === nm || "gearspin" === nm || "pendulumbob" === nm) parts[nm] = t;
+     if ("wingl" === nm || "wingr" === nm || "gearspin" === nm || "gearspin2" === nm || "pendulumbob" === nm || "sunorb" === nm || "halo" === nm || "clawl" === nm || "clawr" === nm) parts[nm] = t;
      t.isMesh &&
       ((t.material = t.material.clone()),
       (t.material.userData.keep = 0),
@@ -1576,6 +1576,12 @@ const MonModel = (() => {
       a.emissive && t.material.emissive && t.material.emissive.add(new THREE.Color(a.emissive)),
       d.push(t.material));
     });
+    if (parts.gearspin) {
+     const gb = new THREE.Box3().setFromObject(parts.gearspin);
+     parts.gearFlat = (gb.max.y - gb.min.y) < 0.55 * Math.max(0.01, gb.max.x - gb.min.x);
+    }
+    if (parts.sunorb) parts.sunY = parts.sunorb.position.y;
+    if (parts.halo) parts.haloY = parts.halo.position.y;
     const f = new THREE.Mesh(
      new THREE.BoxGeometry(l * c * 0.8, r * c, l * c * 0.6),
      new THREE.MeshBasicMaterial({ visible: !1 }),
@@ -1624,8 +1630,13 @@ const MonModel = (() => {
      const w = Math.sin(5.2 * e + n);
      (o.parts.wingl && (o.parts.wingl.rotation.z = -(0.18 + 0.34 * w)),
       o.parts.wingr && (o.parts.wingr.rotation.z = 0.18 + 0.34 * w),
-      o.parts.gearspin && (o.parts.gearspin.rotation.z = 1.4 * e + n),
-      o.parts.pendulumbob && (o.parts.pendulumbob.rotation.z = 0.28 * Math.sin(2.4 * e + n)));
+      o.parts.gearspin && (o.parts.gearFlat ? (o.parts.gearspin.rotation.y = 1.1 * e + n) : (o.parts.gearspin.rotation.z = 1.4 * e + n)),
+      o.parts.gearspin2 && (o.parts.gearspin2.rotation.z = -1.0 * e + n),
+      o.parts.pendulumbob && (o.parts.pendulumbob.rotation.z = 0.28 * Math.sin(2.4 * e + n)),
+      o.parts.sunorb && (o.parts.sunorb.scale.setScalar(1 + 0.08 * Math.sin(4.5 * e + n)), null != o.parts.sunY && (o.parts.sunorb.position.y = o.parts.sunY + 0.025 * Math.sin(3.2 * e + n))),
+      o.parts.halo && (o.parts.halo.rotation.z = 0.14 * Math.sin(1.1 * e + n), null != o.parts.haloY && (o.parts.halo.position.y = o.parts.haloY + 0.04 * Math.sin(2.2 * e + n))),
+      o.parts.clawl && (o.parts.clawl.rotation.x = 0.1 * Math.sin(2.2 * e + n)),
+      o.parts.clawr && (o.parts.clawr.rotation.x = -0.1 * Math.sin(2.2 * e + n)));
     }
     ((o.pivot.rotation.y = (a || 0) + 0.35 * Math.sin(0.9 * e + n)),
      (o.pivot.position.y = (null == s ? 0.04 : s) * Math.abs(Math.sin(2.6 * e + n))));

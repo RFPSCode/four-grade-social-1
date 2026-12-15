@@ -355,7 +355,7 @@ const Battle = (() => {
      1 === s.length && a(s[0]));
    });
   }
-  const C = { light: "beam", refl: "mirror", heal: "heal", renew: "wind", eco: "bulb", elec: "bolt" },
+  const C = { truth: "truth", faith: "faith", street: "street", nature: "nature", fest: "fest", heal: "heal", light: "beam", refl: "mirror", renew: "wind", eco: "bulb", elec: "bolt" },
    R = (t, e, a, s, o) =>
     `<button class="mi pbtn" data-c="${t}" ${o || ""}><span class="pb-ic">${PaperUI.icon(a, 40)}</span><span class="pb-tx">${e}</span>${s || ""}</button>`;
   async function H(e, a, s) {
@@ -480,6 +480,7 @@ const Battle = (() => {
      Engine.renderer && Battle3D.active
       ? await Battle3D.heroAttack(e, r.t, f, s ? d.col : "#9aa4b8", () =>
          q(r.t, c.d, c.kind, s, "phys" === o ? d.el : o),
+         "phys" === o ? d.el : o,
         )
       : await q(r.t, c.d, c.kind, s, o),
      a.dead || "miss" === c.kind || (await I(a, o)),
@@ -497,7 +498,7 @@ const Battle = (() => {
         a = G.state.members[t];
        a.hp <= 0 && -1 !== r.t && (a.hp = 1);
        const s = Math.round(e.hp * n.pow) + 4;
-       ((a.hp = Math.min(e.hp, a.hp + s)), Engine.renderer && Battle3D.heal(t));
+       ((a.hp = Math.min(e.hp, a.hp + s)), Engine.renderer && Battle3D.heal(t, r.k));
       }),
       g(m(e, r.k), t.length > 1),
       Engine.renderer && Battle3D.active && Battle3D.focus(e, 4),
@@ -535,7 +536,7 @@ const Battle = (() => {
      (await q(t, e.d, e.kind, f, n.el),
       "weak" === e.kind ? (u = "weak") : "resist" === e.kind && "weak" !== u && (u = "resist"));
     };
-    if (Engine.renderer && Battle3D.active) await Battle3D.cast(e, p, n.el, k, y);
+    if (Engine.renderer && Battle3D.active) await Battle3D.cast(e, p, n.el, k, y, null, r.k);
     else for (const t of p) await k(t);
     for (const s of p) {
      const o = t.foes[s],
@@ -859,7 +860,7 @@ const Battle = (() => {
      let d = Math.round(Math.max(1, e.md.atk * z(e) * 1.6 - 0.4 * i.def));
      j("beam", s) && ((d = Math.round(d / 2)), b("護身裝備擋住了一半的光束！"));
      t.buff.def > 0 && (d = Math.round(0.65 * d));
-     Engine.renderer && (await Battle3D.beam(s, e.i, 10115839, !0));
+     Engine.renderer && (await Battle3D.beam(s, e.i, 10115839, !0, 1, e.id));
      ((r.hp = Math.max(0, r.hp - d)), Music.sfx("hurt"), Engine.renderer && Battle3D.partyHurt(s));
      (c(), M(s, String(d), "hurt"), b(`${foeMoveNames(e)[1]}擊中 ${G.memberName(s)}！`), await a(800));
     })(e, n));
@@ -873,7 +874,7 @@ const Battle = (() => {
      (b(`${e.md.name} 使出「${foeMoveNames(e)[2]}」！`),
       g(foeMoveNames(e)[2], !0, !0),
       Music.sfx("charge"),
-      Engine.renderer ? await Battle3D.quake(e.i, o ? "elec" : n ? "fire" : "smoke") : await a(600));
+      Engine.renderer ? await Battle3D.quake(e.i, o ? "elec" : n ? "fire" : "smoke", e.id) : await a(600));
      for (const a of s()) {
       const s = G.stats(a),
        o = G.state.members[a];
@@ -901,7 +902,7 @@ const Battle = (() => {
      const o = foeMoveNames(e)[2];
      (b(`${e.md.name} 使出「${o}」，衝擊波掃向全隊！`),
       g(o, !0, !0),
-      Engine.renderer ? await Battle3D.quake(e.i, "dark") : await a(500));
+      Engine.renderer ? await Battle3D.quake(e.i, "dark", e.id) : await a(500));
      for (const a of s()) {
       const s = G.stats(a),
        o = G.state.members[a];
@@ -922,7 +923,7 @@ const Battle = (() => {
     p = foeMoveNames(e);
    (b(`${e.md.name} 使出「${f ? p[1] : p[0]}」，攻擊 ${G.memberName(n)}！`),
     g(f ? p[1] : p[0], !1, !0),
-    Engine.renderer && (f ? await Battle3D.foeShot(o, n, "dark") : (await Battle3D.foeLunge(o, n), Battle3D.claw(n))),
+    Engine.renderer && (f ? await Battle3D.foeShot(o, n, "dark", e.id) : (await Battle3D.foeLunge(o, n), Battle3D.claw(n, e.id))),
     (mem.hp = Math.max(0, mem.hp - d)),
     Music.sfx("hurt"),
     Engine.renderer && Battle3D.partyHurt(n, "dark"),

@@ -45,7 +45,7 @@ const Models3D = (() => {
     giant: "giant",
     beast: "beast",
     shadow: "shadow",
-    ji: "ji",
+    ji: "ji_boss",
     // Small monsters & elites (all 16 + fog0 alias)
     fog0: "blamefog",
     blamefog: "blamefog",
@@ -230,12 +230,14 @@ const Models3D = (() => {
       const pbr = m.pbrMetallicRoughness || {};
       const bcf = pbr.baseColorFactor || [1, 1, 1, 1];
       const ef = m.emissiveFactor || [0, 0, 0];
+      const es = m.extensions && m.extensions.KHR_materials_emissive_strength && m.extensions.KHR_materials_emissive_strength.emissiveStrength;
       const map = pbr.baseColorTexture ? textures[pbr.baseColorTexture.index] : null;
       const emap = m.emissiveTexture ? textures[m.emissiveTexture.index] : null;
       const alphaMode = m.alphaMode || "OPAQUE";
       const opts = {
         color: new THREE.Color().setRGB(bcf[0], bcf[1], bcf[2]),
         emissive: new THREE.Color().setRGB(ef[0], ef[1], ef[2]),
+        emissiveIntensity: (ef[0] || ef[1] || ef[2]) ? Math.min(2.2, Math.max(1.35, es || 1.4)) : 1.0,
         gradientMap: toonGrad,
         side: m.doubleSided ? THREE.DoubleSide : THREE.FrontSide,
       };

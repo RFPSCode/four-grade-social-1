@@ -297,6 +297,7 @@ const Art = (() => {
   monument: { skin: SKIN[1], hair: "#444", hs: "short", top: "#7f8c8d", pattern: "uniform", accent: "#2c3e50" },
   foreign: { skin: SKIN[2], hair: "#1b1b1b", hs: "long", top: "#e8a030", pattern: "stripes", top2: "#c43c3c", acc: ["flower"] },
   kid: { skin: SKIN[0], hair: "#222", hs: "short", top: "#f1c40f", pattern: "plain", age: "kid" },
+  boy: { skin: SKIN[2], hair: "#1e1a20", hs: "short", top: "#4f6d9a", pattern: "collar", accent: "#c43c3c", age: "kid", iris: "#2a1a10" },
   vendor: { skin: SKIN[2], hair: "#222", hs: "short", top: "#16a085", pattern: "apron", accent: "#f4f0e6" },
   voice: null,
  };
@@ -335,6 +336,7 @@ const Art = (() => {
    default: {
     const o = LOOKS[t];
     if (o) return human(o, e);
+    if (typeof MONSTERS !== "undefined" && MONSTERS[t]) return monsterRaw(MONSTERS[t].art || t);
     // 一般路人：依名稱雜湊出外觀
     let h = 0;
     for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 9973;
@@ -355,7 +357,7 @@ const Art = (() => {
  // ---------- 美術設定集立繪（裁切自三視圖與表情表） ----------
  // 新素材包：每個角色一張水彩去背立繪（p_<id> 半身、body_<id> 全身）
  const MOODIDX = {};
- const NPC_ALIAS = { vendor: "shop", foreign: "vendor5", teacher: null, voice: "book", boy: "kid" };
+ const NPC_ALIAS = { vendor: "shop", foreign: "vendor5", teacher: null, voice: "book" };
  function artPortrait(t, e, a) {
   if ("undefined" == typeof ASSET) return null;
   let id = t;
@@ -372,7 +374,14 @@ const Art = (() => {
    const k = "p_" + id + "_" + n;
    return ASSET.has(k) ? `<div class="aport">${ASSET.img(k)}</div>` : null;
   }
-  return ASSET.has("p_" + id) ? `<div class="aport npc">${ASSET.img("p_" + id)}</div>` : null;
+  if (ASSET.has("p_" + id)) return `<div class="aport npc${id === "kid" ? " kid" : ""}">${ASSET.img("p_" + id)}</div>`;
+  if (typeof MONSTERS !== "undefined" && MONSTERS[t]) {
+   const artId = MONSTERS[t].art || t;
+   const mk = (MONART[artId] || ["m_" + artId])[0];
+   if (ASSET.has(mk)) return `<div class="aport mon">${ASSET.img(mk)}</div>`;
+  }
+  if (ASSET.has("m_" + id)) return `<div class="aport mon">${ASSET.img("m_" + id)}</div>`;
+  return null;
  }
  function portrait(t, e, a) {
   e = e || "normal";

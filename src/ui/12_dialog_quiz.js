@@ -708,7 +708,7 @@ const Dialog = (() => {
          (m.className = f.right ? "right" : ""),
          (m.style.visibility = "visible"))
        : p
-         ? ((m.innerHTML = Art.monster(MONSTERS[t.slice(5)].art)), (m.className = ""), (m.style.visibility = "visible"))
+         ? ((m.innerHTML = Art.portrait(t.slice(5), f.mood || "normal", G.fullLook())), (m.className = ""), (m.style.visibility = "visible"))
          : ((m.innerHTML = ""), (m.style.visibility = "hidden")));
    const y = G.fillName(i),
     b = $("#dlgText");
