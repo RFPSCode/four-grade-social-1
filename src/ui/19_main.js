@@ -1461,6 +1461,7 @@ async function boot() {
  ((window.__ygBooted = !0),
   null != window.YG_ASSET_BASE && (await Assets.boot(), await Assets.prepare("map:plaza", "載入標題畫面")),
   window.YG_PACKED && (await ASSET.boot(window.YG_PACKED_BASE || "")),
+  window.Models3D && (await Models3D.preload(window.YG_PACKED_BASE || "")),
   QB.setBank(window.YG_BANK || []),
   PaperUI.init(),
   Engine.init(),

@@ -297,7 +297,7 @@ const Engine = (() => {
    if (!t) return;
    const e = new Set();
    t.traverse((t) => {
-    (t.geometry && !e.has(t.geometry) && (e.add(t.geometry), t.geometry.dispose()),
+    (t.geometry && !t.geometry.userData.keep && !e.has(t.geometry) && (e.add(t.geometry), t.geometry.dispose()),
      t.shadow && t.shadow.map && (t.shadow.map.dispose(), (t.shadow.map = null)),
      [].concat(t.material || [], t.customDepthMaterial || []).forEach((t) => {
       e.has(t) ||
@@ -518,11 +518,14 @@ const Engine = (() => {
   }
   function st() {
    (f && (t.remove(f), B(f)), (f = new THREE.Group()), (p = []));
+   const mapGrp = f;
    const e = $("#warpTags");
    e && (e.innerHTML = "");
    const s = new F(),
     o = new F(),
     n = {},
+    seenS = new Set(),
+    seenA = new Set(),
     i = m.length,
     r = m[0].length,
     l = X(),
@@ -648,10 +651,20 @@ const Engine = (() => {
        U(n, "pileOff", e, t, 1, 1.05);
        break;
       case "Y":
-       U(n, "temple", e, t, 3.4, 2.6);
+       if (window.Models3D && Models3D.hasBldg("temple")) {
+        const b = Models3D.buildBldg("temple", 2.7);
+        b && (b.position.set(e + 0.5, 0, t + 0.5), mapGrp.add(b));
+       } else {
+        U(n, "temple", e, t, 3.4, 2.6);
+       }
        break;
       case "K":
-       U(n, "church", e, t, 2.8, 3.2);
+       if (window.Models3D && Models3D.hasBldg("church")) {
+        const b = Models3D.buildBldg("church", 2.5);
+        b && (b.position.set(e + 0.5, 0, t + 0.5), mapGrp.add(b));
+       } else {
+        U(n, "church", e, t, 2.8, 3.2);
+       }
        break;
       case "U":
        U(n, "shrine", e, t, 1.5, 1.5);
@@ -663,7 +676,29 @@ const Engine = (() => {
        U(n, "boat", e, t, 2.4, 1.05);
        break;
       case "A":
-       W(o, e, t, f ? 0.4 : 2.1, h.warm ? "roof" : "roof2", "hwall", (5 * e + t) % 2 == 0 ? "hdoor" : "hwin");
+       if (window.Models3D && Models3D.hasBldg("qilou")) {
+        if (!seenA.has(e + "," + t)) {
+         let x1 = e;
+         for (; x1 + 1 < r && "A" === m[t][x1 + 1] && !seenA.has(x1 + 1 + "," + t);) x1++;
+         for (let x = e; x <= x1; x++) seenA.add(x + "," + t);
+         let cur = e;
+         for (; cur <= x1;) {
+          const rem = x1 - cur + 1,
+           seg = 3 === rem ? 3 : Math.min(2, rem),
+           b = Models3D.buildBldg("qilou", seg - 0.06);
+          if (b) {
+           const bx = new THREE.Box3().setFromObject(b),
+            bz = Math.max(0.2, bx.max.z - bx.min.z);
+           if (bz > 1.35) b.scale.z *= 1.35 / bz;
+           b.position.set(cur + seg / 2, 0, t + 0.45);
+           mapGrp.add(b);
+          }
+          cur += seg;
+         }
+        }
+       } else {
+        W(o, e, t, f ? 0.4 : 2.1, h.warm ? "roof" : "roof2", "hwall", (5 * e + t) % 2 == 0 ? "hdoor" : "hwin");
+       }
        break;
       case "E":
        (U(n, "lanternR", e, t, 0.55, 1.2, 0.5), p.push({ light: 1, x: e, y: t, color: 16752762, i: 1.3, d: 4.5, h: 1.2, glow: 1 }));
@@ -672,13 +707,44 @@ const Engine = (() => {
        U(n, "lanternRoff", e, t, 0.55, 1.2, 0.5);
        break;
       case "Z":
-       U(n, "clock", e, t, 1.3, 2.6);
+       if (window.Models3D && Models3D.hasBldg("clock")) {
+        const b = Models3D.buildBldg("clock", 2.4);
+        b && (b.position.set(e + 0.5, 0, t + 0.5), mapGrp.add(b));
+       } else {
+        U(n, "clock", e, t, 1.3, 2.6);
+       }
        break;
       case "S":
-       U(n, "slate", e, t, 1.7, 1.4);
+       if (window.Models3D && Models3D.hasBldg("atayal")) {
+        if (!seenS.has(e + "," + t)) {
+         const qS = [[e, t]];
+         seenS.add(e + "," + t);
+         let minX = e, maxX = e, minY = t, maxY = t;
+         for (; qS.length;) {
+          const [cx, cy] = qS.shift();
+          minX = Math.min(minX, cx); maxX = Math.max(maxX, cx);
+          minY = Math.min(minY, cy); maxY = Math.max(maxY, cy);
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+           const nx = cx + dx, ny = cy + dy;
+           nx >= 0 && nx < r && ny >= 0 && ny < i && "S" === m[ny][nx] && !seenS.has(nx + "," + ny) &&
+            (seenS.add(nx + "," + ny), qS.push([nx, ny]));
+          });
+         }
+         const cw = maxX - minX + 1,
+          b = Models3D.buildBldg("atayal", cw + 0.25);
+         b && (b.position.set((minX + maxX + 1) / 2, 0, (minY + maxY + 1) / 2), mapGrp.add(b));
+        }
+       } else {
+        U(n, "slate", e, t, 1.7, 1.4);
+       }
        break;
       case "q":
-       U(n, "statue", e, t, 1.1, 1.9);
+       if ("plaza" === G.state.map && window.Models3D && Models3D.hasMon("statue")) {
+        const b = MonModel.build("statue", 2.1);
+        b && (b.position.set(e + 0.5, 0, t + 0.5), mapGrp.add(b));
+       } else {
+        U(n, "statue", e, t, 1.1, 1.9);
+       }
        break;
       default:
        ("." !== d && "f" !== d) ||
@@ -820,6 +886,18 @@ const Engine = (() => {
     }
    }),
     Particles.reset(f, T, m, h),
+    (() => {
+     if (!window.Models3D) return;
+     const mp = G.state.map;
+     if (("tower" === mp || "city" === mp) && Models3D.hasBldg("clock")) {
+      const b = Models3D.buildBldg("clock", "tower" === mp ? 4.2 : 3.6);
+      b && (b.position.set("tower" === mp ? r / 2 : 12.5, 0, -2.2), f.add(b));
+     }
+     if ("lantern" === mp && Models3D.hasBldg("hall")) {
+      const b = Models3D.buildBldg("hall", 5.0);
+      b && (b.position.set(11.5, 0, -2.1), f.add(b));
+     }
+    })(),
     t.add(f));
    const w = a.shadow.camera,
     k = 0.75 * Math.max(r, i) + 4;

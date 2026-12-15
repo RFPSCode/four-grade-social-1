@@ -1553,13 +1553,17 @@ const MonModel = (() => {
      o = new THREE.Group(),
      n = new THREE.Group();
     (s.add(o), o.add(n));
-    const sk = "undefined" != typeof Art && Art.monsterKey && "undefined" != typeof ASSET ? Art.monsterKey(t) : null;
-    sk && ASSET.has(sk) && !a.procedural ? STANDEE(n, sk, t) : (P[t] || ("undefined" != typeof MYTHS && MYTHS[t] && MYTH_MODEL(t)) || P.residue)(n);
+    if (window.Models3D && Models3D.hasMon(t) && !a.procedural) {
+     Models3D.attachMon(n, t);
+    } else {
+     const sk = "undefined" != typeof Art && Art.monsterKey && "undefined" != typeof ASSET ? Art.monsterKey(t) : null;
+     sk && ASSET.has(sk) && !a.procedural ? STANDEE(n, sk, t) : (P[t] || ("undefined" != typeof MYTHS && MYTHS[t] && MYTH_MODEL(t)) || P.residue)(n);
+    }
     const i = new THREE.Box3().setFromObject(n),
      r = Math.max(0.6, i.max.y - i.min.y),
      l = Math.max(0.6, i.max.x - i.min.x),
      c = (0.82 * e) / Math.max(r, 0.85 * l);
-    (n.scale.setScalar(c), n.position.set((-(i.min.x + i.max.x) / 2) * c, -i.min.y * c, 0));
+    (n.scale.setScalar(c), n.position.set((-(i.min.x + i.max.x) / 2) * c, -i.min.y * c, (-(i.min.z + i.max.z) / 2) * c));
     const d = [];
     n.traverse((t) => {
      t.isMesh &&

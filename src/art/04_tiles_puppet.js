@@ -1321,8 +1321,29 @@ const Puppet = (() => {
    build: function (t, o, n) {
     const i = Pixel.spec(t, o, n),
      r = t + "|" + JSON.stringify(o || {}) + "|" + (n || 0),
-     u = "kid" === i.size ? 0.84 : "teen" === i.size ? 0.94 : 1.04,
-     g = new THREE.Group(),
+     u = "kid" === i.size ? 0.84 : "teen" === i.size ? 0.94 : 1.04;
+    if (window.Models3D && Models3D.hasChar(t)) {
+     const mH = ("yan" === t ? 0.88 : "li" === t ? 0.72 : 1.28) * u,
+      built = Models3D.buildChar(t, mH),
+      g = new THREE.Group(),
+      N = new THREE.Mesh(new THREE.BoxGeometry(0.7, built.h, 0.6), new THREE.MeshBasicMaterial({ visible: !1 }));
+     return (
+      g.add(built.wrap),
+      (N.position.y = built.h / 2),
+      g.add(N),
+      (g.userData = {
+       puppet: !0,
+       glb: !0,
+       spr: N,
+       parts: built.parts,
+       yaw: 0,
+       h: built.h,
+       S: i,
+      }),
+      g
+     );
+    }
+    const g = new THREE.Group(),
      y = new THREE.Group();
     g.add(y);
     const b = 0.3 * u,
@@ -1605,26 +1626,26 @@ const Puppet = (() => {
      l.arms.forEach((t, e) => {
       ((t.rotation.x = (e ? 1 : -1) * h * 0.5), (t.rotation.z = 0));
      }),
-     (l.body.position.y = s ? 0.025 * Math.abs(Math.sin(p)) : 0),
-     (l.body.rotation.x = 0),
-     (l.body.rotation.z = 0),
-     (l.body.position.z = 0),
-     (l.head.rotation.z = s ? 0 : 0.03 * Math.sin(1.3 * o + t.id)),
-     (l.head.rotation.x = 0),
+     l.body &&
+      ((l.body.position.y = s ? 0.025 * Math.abs(Math.sin(p)) : 0),
+      (l.body.rotation.x = 0),
+      (l.body.rotation.z = 0),
+      (l.body.position.z = 0)),
+     l.head && ((l.head.rotation.z = s ? 0 : 0.03 * Math.sin(1.3 * o + t.id)), (l.head.rotation.x = 0)),
      l.cape && (l.cape.rotation.x = s ? 0.25 + 0.15 * Math.abs(h) : 0.05 + 0.03 * Math.sin(1.5 * o)),
      l.wings &&
       l.wings.forEach((t, e) => {
        t.rotation.y = (e ? 1 : -1) * (0.55 + 0.25 * Math.sin(9 * o));
       }),
      "attack" === n
-      ? ((l.body.rotation.x = 0.25), (l.arms[1].rotation.x = -2.2), (l.body.position.z = 0.1))
+      ? (l.body && ((l.body.rotation.x = 0.25), (l.body.position.z = 0.1)), l.arms[1] && (l.arms[1].rotation.x = -2.2))
       : "cast" === n
         ? (l.arms.forEach((t) => {
            t.rotation.x = -2.6;
           }),
-          (l.head.rotation.x = -0.15))
+          l.head && (l.head.rotation.x = -0.15))
         : "hurt" === n
-          ? ((l.body.rotation.x = -0.3),
+          ? (l.body && (l.body.rotation.x = -0.3),
             l.arms.forEach((t, e) => {
              t.rotation.z = 0.6 * (e ? 1 : -1);
             }))
@@ -1632,13 +1653,13 @@ const Puppet = (() => {
             ? (l.arms.forEach((t, e) => {
                ((t.rotation.x = -2.8), (t.rotation.z = 0.3 * (e ? 1 : -1)));
               }),
-              (l.body.position.y = 0.12 * Math.abs(Math.sin(6 * o))))
+              l.body && (l.body.position.y = 0.12 * Math.abs(Math.sin(6 * o))))
             : "guard" === n
               ? (l.arms.forEach((t) => {
                  t.rotation.x = -1.4;
                 }),
-                (l.body.rotation.x = 0.1))
-              : "ko" === n && ((l.body.rotation.x = -1.45), (l.body.position.z = -0.35)));
+                l.body && (l.body.rotation.x = 0.1))
+              : "ko" === n && l.body && ((l.body.rotation.x = -1.45), (l.body.position.z = -0.35)));
    },
    xray: function (t, e) {
     if (!g) {
