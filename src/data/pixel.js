@@ -1,0 +1,1 @@
+window.YG_MPX={};

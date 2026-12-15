@@ -1,0 +1,46 @@
+<body>
+<div id="app">
+  <canvas id="map"></canvas>
+  <div id="hud" class="hidden">
+    <div class="hud-l">
+      <div id="hudName" class="chip"></div>
+      <div id="hudLv" class="chip"></div>
+      <div id="hudGold" class="chip"></div>
+    </div>
+    <div class="hud-c"><div id="hudPlace"></div><div id="hudCore" title="日核"></div></div>
+    <div class="hud-r">
+      <div id="hudTemp" class="chip temp" title="島嶼溫度計"></div>
+      <div id="hudGhost" class="chip ghost" title="迷思殘影"></div>
+      <button id="btnMenu" class="btn round">選單</button>
+    </div>
+  </div>
+  <div id="hint" class="hidden"></div>
+  <div id="placeBanner"><span>— 抵達 —</span><b></b></div>
+  <div id="talkMark">!</div>
+  <div id="warpTags"></div>
+  <div id="monTags"></div>
+  <div id="goalTags"><div id="goalTag" class="warptag goaltag"></div></div>
+  <button id="goal" class="hidden"></button>
+  <div id="stick"><i></i></div>
+  <div id="stage" class="hidden"><div id="stageBg"></div><div id="stageFx"></div><div id="stageCast"></div><div id="stagePanels"></div></div>
+  <div id="dlg" class="hidden">
+    <div id="dlgPortrait"></div>
+    <div id="dlgBox">
+      <div id="dlgName"></div>
+      <div id="dlgText"></div>
+      <div id="dlgBtns">
+        <button id="dlgMic" class="btn violet" disabled>🎤 唸一遍</button>
+        <span id="dlgRead"></span>
+        <span class="sp"></span>
+        <button id="dlgPrev" class="btn ghostbtn">上一步</button>
+        <button id="dlgNext" class="btn">下一步</button><i class="dlgArrow">▼</i>
+      </div>
+    </div>
+  </div>
+  <div id="battle" class="hidden"></div>
+  <div id="panel" class="overlay-curtain"><div class="card" id="panelCard"></div></div>
+  <div id="quiz" class="overlay-curtain"><div class="card" id="quizCard"></div></div>
+  <div id="login" class="overlay-curtain active"><div class="card wide" id="loginCard"></div></div>
+  <div id="toast"></div>
+  <div id="fade"></div>
+</div>
