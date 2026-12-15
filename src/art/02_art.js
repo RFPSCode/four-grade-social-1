@@ -243,7 +243,7 @@ const Art = (() => {
  function liP(mood) {
   // 小曆：日曆精靈，左半紅色農曆、右半黑字陽曆，中間有撕裂又縫回的線
   const id = gid(),
-   torn = !(window.G && G.state && G.state.flags && G.state.flags.liJoined);
+   torn = !(window.G && G.state && G.state.flags && (G.state.flags.c3_li_fixed || G.state.flags.done_boss3));
   const defs = paper(id + "p");
   let b = `<g filter="url(#${id}p)"><rect x="46" y="54" width="108" height="150" rx="10" fill="#fffaf0" ${st(2)}/>`;
   b += `<path d="M46 64 Q46 54 56 54 H100 V204 H56 Q46 204 46 194Z" fill="#f8d8d0"/><rect x="46" y="54" width="108" height="26" rx="10" fill="#c43c3c" ${st(1.6)}/>`;
@@ -370,7 +370,7 @@ const Art = (() => {
   const tbl = MOODIDX[id];
   if (tbl) {
    let n = tbl[e] || 1;
-   if (id === "li" && window.G && G.state && !(G.state.party || []).includes("li") && !(G.state.flags || {}).liJoined) n = 4;
+   if (id === "li" && window.G && G.state && !(G.state.flags || {}).c3_li_fixed && !(G.state.flags || {}).done_boss3) n = 4;
    const k = "p_" + id + "_" + n;
    return ASSET.has(k) ? `<div class="aport">${ASSET.img(k)}</div>` : null;
   }
@@ -387,7 +387,7 @@ const Art = (() => {
   e = e || "normal";
   const ap = artPortrait(t, e, a);
   if (ap) return ap;
-  const k = t + "_" + e + (t === "me" ? JSON.stringify(a || (window.G && G.state && [G.state.look, G.state.equip && G.state.equip.suit, G.state.equip && G.state.equip.head]) || "") : t === "li" ? (window.G && G.state && G.state.flags && G.state.flags.liJoined ? "1" : "0") : "");
+  const k = t + "_" + e + (t === "me" ? JSON.stringify(a || (window.G && G.state && [G.state.look, G.state.equip && G.state.equip.suit, G.state.equip && G.state.equip.head]) || "") : t === "li" ? (window.G && G.state && G.state.flags && (G.state.flags.c3_li_fixed || G.state.flags.done_boss3) ? "1" : "0") : "");
   return cache[k] || (cache[k] = portraitRaw(t, e, a));
  }
  // ---------- 怪物插圖（2D） ----------

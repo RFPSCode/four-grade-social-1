@@ -465,7 +465,7 @@ const MAPS = (() => {
     "y": 2,
     "to": "demolish",
     "tx": 15,
-    "ty": 21,
+    "ty": 1,
     "need": "demoOpen",
     "needMsg": "簷簷：街尾就是拆除工地……你們先多認識這條街：布莊、廟口、還有街上的人。"
    }
@@ -786,7 +786,7 @@ const MAPS = (() => {
    "RRRRRRRRRRRRRRRRRRRRRRRR",
    "R..TT....SS.....T...TTTR",
    "R..T.....SS..........T.R",
-   "R,,,,,,,,,,,,,,,,,,,...R",
+   ",,,,,,,,,,,,,,,,,,,,...R",
    "R.T....T......,....,...R",
    "R...f.........,..T.,..TR",
    "RT......T.....,....,....",
@@ -838,7 +838,7 @@ const MAPS = (() => {
     "y": 6,
     "art": "deng",
     "talk": "dengMeet",
-    "flag": "!c4_taken"
+    "flag": "!c4_deng"
    },
    {
     "id": "shop",
@@ -944,7 +944,7 @@ const MAPS = (() => {
     "y": 3,
     "to": "nightmaze",
     "tx": 15,
-    "ty": 21,
+    "ty": 1,
     "need": "nightOpen",
     "needMsg": "守館老奶奶：走廊深處還很暗。先把十六族的歲時壁畫都點亮吧。"
    }
@@ -1424,9 +1424,9 @@ const MAPS = (() => {
    const t = l.nightmaze;
    const gx = t.objs[0].x, gy = t.objs[0].y;
    t.objs.push(
-    { id: "p1", x: gx - 3, y: gy + 2, type: "station", scene: "puzzle1", label: "第一道謎題門" },
-    { id: "p2", x: gx, y: gy + 3, type: "station", scene: "puzzle2", label: "第二道謎題門" },
-    { id: "p3", x: gx + 3, y: gy + 2, type: "station", scene: "puzzle3", label: "燈燈的籠子" },
+    { id: "p1", x: gx - 3, y: gy - 1, type: "station", scene: "puzzle1", label: "第一道謎題門" },
+    { id: "p2", x: gx + 3, y: gy - 1, type: "station", scene: "puzzle2", label: "第二道謎題門" },
+    { id: "p3", x: gx + 2, y: gy + 1, type: "station", scene: "puzzle3", label: "燈燈的籠子" },
    );
   })();
   window.MAPGEN = { blank: t, border: e, rect: a, line: s, scatter: o, near: n, house: i, S: r, lair: c };

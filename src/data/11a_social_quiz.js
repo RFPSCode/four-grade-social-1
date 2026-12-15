@@ -1,85 +1,364 @@
 // 社會科題目元件（填空、配合、排序、問答）與題目插圖，沿用《守鐘人》原本的元件
 // 題目用圖（重新繪製的示意圖，取代題本照片）
 const FIG = (() => {
-  const S = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" class="fig" font-family="sans-serif">${body}</svg>`;
-  const lab = (x, y, t, c = '#c0392b') => `<g><circle cx="${x}" cy="${y}" r="13" fill="#fff" stroke="${c}" stroke-width="2.5"/><text x="${x}" y="${y + 5}" font-size="15" text-anchor="middle" fill="${c}" font-weight="bold">${t}</text></g>`;
+  const FF = "'Noto Sans TC','Microsoft JhengHei',sans-serif";
+  const S = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" class="fig" font-family="${FF}">${body}</svg>`;
+  const lab = (x, y, t, c = '#c0392b') => `<g><circle cx="${x}" cy="${y}" r="14" fill="#fff" stroke="${c}" stroke-width="2.6"/><circle cx="${x}" cy="${y}" r="11" fill="${c}" opacity="0.08"/><text x="${x}" y="${y + 5.5}" font-size="15.5" text-anchor="middle" fill="${c}" font-weight="800">${t}</text></g>`;
+  const arrow = (x1, y1, x2, y2, c = '#c0392b') => {
+    const a = Math.atan2(y2 - y1, x2 - x1), L = 8;
+    const p1 = `${(x2 - L * Math.cos(a - 0.48)).toFixed(1)},${(y2 - L * Math.sin(a - 0.48)).toFixed(1)}`;
+    const p2 = `${(x2 - L * Math.cos(a + 0.48)).toFixed(1)},${(y2 - L * Math.sin(a + 0.48)).toFixed(1)}`;
+    return `<line x1="${x1}" y1="${y1}" x2="${(x2 - 3 * Math.cos(a)).toFixed(1)}" y2="${(y2 - 3 * Math.sin(a)).toFixed(1)}" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/><polygon points="${x2},${y2} ${p1} ${p2}" fill="${c}"/>`;
+  };
   const WK = ['日', '一', '二', '三', '四', '五', '六'];
   function cal(title, y, m, marks = {}, opt = {}) {
     const first = new Date(y, m - 1, 1).getDay(), days = new Date(y, m, 0).getDate();
-    const cw = 52, ch = 40, ox = 6, oy = 52;
-    let b = `<rect x="2" y="2" width="${cw * 7 + 8}" height="${oy + ch * 6 + 8}" rx="8" fill="#fffdf6" stroke="#8a6d3b" stroke-width="2"/>`;
-    b += `<text x="${(cw * 7 + 12) / 2}" y="26" font-size="18" text-anchor="middle" font-weight="bold" fill="#5a3e1b">${title}</text>`;
-    WK.forEach((w, i) => b += `<text x="${ox + i * cw + cw / 2}" y="46" font-size="13" text-anchor="middle" fill="${i == 0 || i == 6 ? '#c0392b' : '#555'}">${w}</text>`);
+    const numRows = Math.ceil((first + days) / 7);
+    const cw = 64, ch = 48, ox = 10, oy = 72;
+    const W = cw * 7 + ox * 2, H = oy + ch * numRows + 12;
+    let b = `<rect x="3" y="10" width="${W - 6}" height="${H - 13}" rx="12" fill="#fffdf7" stroke="#8a6d3b" stroke-width="2.2"/>`;
+    b += `<rect x="3" y="10" width="${W - 6}" height="38" rx="12" fill="#f4e6c8"/><rect x="3" y="34" width="${W - 6}" height="14" fill="#f4e6c8"/>`;
+    b += `<line x1="3" y1="48" x2="${W - 3}" y2="48" stroke="#c8ad7f" stroke-width="1.5"/>`;
+    for (let i = 0; i < 6; i++) {
+      const rx = 56 + i * ((W - 112) / 5);
+      b += `<rect x="${rx - 3}" y="3" width="6" height="14" rx="3" fill="#a88b5a" stroke="#6f552d" stroke-width="1.2"/>`;
+    }
+    b += `<text x="${W / 2}" y="36" font-size="18.5" text-anchor="middle" font-weight="800" fill="#4f3312">${title}</text>`;
+    WK.forEach((w, i) => {
+      const we = i === 0 || i === 6;
+      b += `<rect x="${ox + i * cw + 2}" y="51" width="${cw - 4}" height="18" rx="4" fill="${we ? '#fbe4e2' : '#f3eee3'}"/>`;
+      b += `<text x="${ox + i * cw + cw / 2}" y="64" font-size="12.5" font-weight="700" text-anchor="middle" fill="${we ? '#c0392b' : '#4a3d2d'}">${w}</text>`;
+    });
     for (let d = 1; d <= days; d++) {
       const idx = first + d - 1, cx = ox + (idx % 7) * cw, cy = oy + Math.floor(idx / 7) * ch;
-      const wk = idx % 7, mk = marks[d] || (opt.weekly && opt.weekly[wk]);
-      b += `<rect x="${cx + 1}" y="${cy + 1}" width="${cw - 2}" height="${ch - 2}" rx="4" fill="${mk ? '#fff1c9' : (wk == 0 || wk == 6) ? '#fdecea' : '#fff'}" stroke="#ddd"/>`;
-      b += `<text x="${cx + 5}" y="${cy + 14}" font-size="12" fill="${wk == 0 || wk == 6 ? '#c0392b' : '#333'}">${d}</text>`;
-      if (mk) mk.split('\n').forEach((l, k) => b += `<text x="${cx + cw / 2}" y="${cy + 26 + k * 11}" font-size="${l.length > 4 ? 8.5 : 10}" text-anchor="middle" fill="#7a4a00">${l}</text>`);
+      const wk = idx % 7, we = wk === 0 || wk === 6;
+      const mk = marks[d] || (opt.weekly && opt.weekly[wk]);
+      const badge = opt.badges && opt.badges[d];
+      b += `<rect x="${cx + 2}" y="${cy + 2}" width="${cw - 4}" height="${ch - 4}" rx="6" fill="${mk || badge ? '#fff3cc' : we ? '#fef1f0' : '#ffffff'}" stroke="${mk || badge ? '#dfb24f' : '#e2dacb'}" stroke-width="${mk || badge ? 1.5 : 1}"/>`;
+      b += `<text x="${cx + 7}" y="${cy + 16}" font-size="12.5" font-weight="700" fill="${we ? '#c0392b' : '#3a332b'}">${d}</text>`;
+      if (badge) {
+        b += `<circle cx="${cx + cw / 2}" cy="${cy + 31}" r="12" fill="#c0392b"/><text x="${cx + cw / 2}" y="${cy + 36}" font-size="13.5" font-weight="800" text-anchor="middle" fill="#fff">${badge}</text>`;
+      } else if (mk) {
+        const lines = mk.split('\n');
+        const startY = lines.length > 1 ? cy + 28 : cy + 33;
+        lines.forEach((l, k) => b += `<text x="${cx + cw / 2}" y="${startY + k * 12}" font-size="${l.length > 4 ? 9.5 : 10.8}" font-weight="700" text-anchor="middle" fill="#734100">${l}</text>`);
+      }
     }
-    return S(cw * 7 + 12, oy + ch * 6 + 12, b);
+    return S(W, H, b);
   }
-  const house = (x, y, w, h, c = '#b5651d') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" stroke="#5b3a1a"/>`;
-  const arcadeRow = (x, y, n, w = 46, h = 50) => {
-    let b = '';
-    for (let i = 0; i < n; i++) b += `<path d="M${x + i * w} ${y + h} v-${h - 14} q${w / 2} -18 ${w} 0 v${h - 14}" fill="#f3e6d0" stroke="#7a4b2a" stroke-width="2"/>`;
-    return b;
+  const person = (x, y, shirt, pants = '#46586e', pose = 'walk') => {
+    const head = `<circle cx="${x}" cy="${y - 24}" r="6.2" fill="#f3c69f" stroke="#5a3b22" stroke-width="1.2"/><path d="M${x - 6} ${y - 25} q6 -7 12 0" fill="#2c221e"/>`;
+    const body = `<rect x="${x - 6}" y="${y - 17}" width="12" height="14" rx="4" fill="${shirt}" stroke="#443222" stroke-width="1.1"/>`;
+    const legs = pose === 'walk'
+      ? `<line x1="${x - 2}" y1="${y - 3}" x2="${x - 5}" y2="${y + 8}" stroke="${pants}" stroke-width="3" stroke-linecap="round"/><line x1="${x + 2}" y1="${y - 3}" x2="${x + 6}" y2="${y + 8}" stroke="${pants}" stroke-width="3" stroke-linecap="round"/>`
+      : `<line x1="${x - 2.5}" y1="${y - 3}" x2="${x - 2.5}" y2="${y + 8}" stroke="${pants}" stroke-width="3" stroke-linecap="round"/><line x1="${x + 2.5}" y1="${y - 3}" x2="${x + 2.5}" y2="${y + 8}" stroke="${pants}" stroke-width="3" stroke-linecap="round"/>`;
+    return legs + body + head;
   };
   return {
-    oldstreet: () => S(340, 210, `<rect width="340" height="210" fill="#dff1ff"/>` +
-      `<rect x="0" y="150" width="340" height="60" fill="#c9c2b6"/>` +
-      `<path d="M20 70 L80 40 L140 70 Z" fill="#c0392b"/><rect x="34" y="70" width="92" height="60" fill="#e8a33d"/><rect x="66" y="94" width="28" height="36" fill="#7a2e12"/>` +
-      house(170, 50, 160, 80, '#d38c5b') + `<rect x="170" y="44" width="160" height="10" fill="#7a4b2a"/>` + arcadeRow(170, 100, 4, 40, 50) +
-      lab(80, 28, '甲') + lab(150, 182, '乙') + lab(250, 140, '丙')),
-    shophouse: () => S(260, 230, `<rect width="260" height="230" fill="#eef7ff"/>` +
-      house(40, 30, 180, 80, '#d9a066') + `<rect x="70" y="50" width="30" height="34" fill="#9fd3ff" stroke="#5b3a1a"/><rect x="150" y="50" width="30" height="34" fill="#9fd3ff" stroke="#5b3a1a"/>` +
-      house(40, 110, 180, 80, '#c98c52') + `<rect x="80" y="130" width="100" height="60" fill="#8a5a2b"/><text x="130" y="165" font-size="14" fill="#fff" text-anchor="middle">店面</text>` +
-      `<rect x="20" y="104" width="220" height="10" fill="#7a4b2a"/>` + `<rect x="24" y="114" width="10" height="86" fill="#b0563a"/><rect x="226" y="114" width="10" height="86" fill="#b0563a"/>` +
-      `<rect x="20" y="198" width="220" height="16" fill="#e2d6c3"/>` +
-      lab(130, 22, '甲') + lab(60, 150, '乙') + lab(130, 214, '丙')),
-    arcade: () => S(320, 180, `<rect width="320" height="180" fill="#fff"/>` +
-      `<g fill="none" stroke="#333" stroke-width="2"><path d="M10 40 H310"/><path d="M10 30 H310"/>${[20, 90, 160, 230, 300].map(x => `<path d="M${x} 40 V160"/><path d="M${x - 6} 160 h12"/>`).join('')}` +
-      `${[20, 90, 160, 230].map(x => `<path d="M${x} 70 q35 -28 70 0"/>`).join('')}<path d="M10 160 H310"/><path d="M40 160 L80 110 L240 110 L280 160" stroke-dasharray="4 4"/></g>` +
-      `<text x="160" y="176" font-size="11" text-anchor="middle" fill="#666">（青維的素描）</text>`),
+    // 街屋立體剖面圖：二樓／後方為住家起居(甲)、一樓屋內為做生意店鋪(乙)、柱內屋簷下走廊為騎樓(丙)
+    shophouse: () => S(420, 270,
+      `<defs><linearGradient id="skySH" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#cfe9ff"/><stop offset="100%" stop-color="#eef7ff"/></linearGradient></defs>` +
+      `<rect width="420" height="270" fill="url(#skySH)"/>` +
+      // 太陽與街景天空（屋簷外）
+      `<circle cx="44" cy="40" r="16" fill="#ffd966" opacity="0.9"/><path d="M74 44 h18 M30 62 l-6 10 M52 62 l4 10" stroke="#f6c23e" stroke-width="2.2" stroke-linecap="round"/>` +
+      // 左側戶外柏油街道 + 緣石
+      `<polygon points="0,218 122,218 122,270 0,270" fill="#7d848c"/><line x1="0" y1="244" x2="105" y2="244" stroke="#f5d76e" stroke-width="2.5" stroke-dasharray="10 8"/>` +
+      `<rect x="112" y="212" width="12" height="10" fill="#c7bfb0" stroke="#7a7265" stroke-width="1"/>` +
+      // 二樓建築外觀 + 剖面起居室（甲）
+      `<polygon points="116,58 394,58 380,32 132,32" fill="#a8432a" stroke="#5d2112" stroke-width="2"/>` +
+      `<rect x="122" y="58" width="268" height="72" fill="#f7e7c8" stroke="#6b3e1e" stroke-width="2"/>` +
+      // 左側二樓臨街立面紅磚牆與窗
+      `<rect x="122" y="58" width="90" height="72" fill="#c96b43" stroke="#6b3e1e" stroke-width="2"/>` +
+      `<rect x="142" y="74" width="24" height="30" fill="#9fd3ff" stroke="#5b3a1a" stroke-width="1.6"/><line x1="154" y1="74" x2="154" y2="104" stroke="#5b3a1a" stroke-width="1.2"/>` +
+      `<rect x="174" y="74" width="24" height="30" fill="#9fd3ff" stroke="#5b3a1a" stroke-width="1.6"/><line x1="186" y1="74" x2="186" y2="104" stroke="#5b3a1a" stroke-width="1.2"/>` +
+      // 右側二樓起居室剖面（床鋪、書桌、檯燈）
+      `<rect x="218" y="64" width="166" height="60" fill="#fff6df" stroke="#b8986b" stroke-width="1.2"/>` +
+      `<rect x="232" y="100" width="58" height="16" rx="2" fill="#7c9ec2" stroke="#455f7a" stroke-width="1.2"/><rect x="235" y="94" width="16" height="8" rx="2" fill="#fff" stroke="#7a7a7a"/><line x1="232" y1="116" x2="232" y2="123" stroke="#5b3a1a" stroke-width="2.5"/><line x1="288" y1="116" x2="288" y2="123" stroke="#5b3a1a" stroke-width="2.5"/>` +
+      `<rect x="314" y="96" width="42" height="6" fill="#9c6631"/><line x1="318" y1="102" x2="318" y2="123" stroke="#7a4b20" stroke-width="2.2"/><line x1="352" y1="102" x2="352" y2="123" stroke="#7a4b20" stroke-width="2.2"/>` +
+      `<path d="M324 88 L330 78 L340 78 L346 88 Z" fill="#f7c85c" stroke="#8a6210"/><line x1="335" y1="88" x2="335" y2="96" stroke="#5b3a1a" stroke-width="1.8"/>` +
+      // 樓板橫樑
+      `<rect x="116" y="128" width="278" height="10" fill="#7a4b2a" stroke="#4b2c16" stroke-width="1.5"/>` +
+      // 一樓左側：騎樓半開放有頂走廊（紅磚柱 + 拱形 + 遮蔭鋪磚地面 + 行人）
+      `<rect x="122" y="138" width="94" height="80" fill="#e9dcc8"/>` +
+      `<rect x="122" y="138" width="94" height="14" fill="#d3c2a8"/>` +
+      `<polygon points="122,218 216,218 216,204 122,204" fill="#d9a87e" stroke="#8f5d38" stroke-width="1.2"/>` +
+      `<line x1="145" y1="204" x2="145" y2="218" stroke="#b37c52"/><line x1="170" y1="204" x2="170" y2="218" stroke="#b37c52"/><line x1="195" y1="204" x2="195" y2="218" stroke="#b37c52"/>` +
+      `<rect x="122" y="138" width="14" height="80" fill="#b44f32" stroke="#662717" stroke-width="1.5"/>` +
+      `<path d="M136 164 Q166 138 206 164 L206 138 L136 138 Z" fill="#b44f32" stroke="#662717" stroke-width="1.2"/>` +
+      `<circle cx="170" cy="156" r="5" fill="#e74c3c" stroke="#8a2318"/>` +
+      person(156, 200, '#e67e22', '#34495e', 'walk') +
+      person(186, 200, '#3498db', '#2c3e50', 'stand') +
+      // 一樓右側：做生意的店鋪（乙）——木貨架、米袋/商品罐、木櫃檯與店員，不直接寫出答案文字
+      `<rect x="216" y="138" width="174" height="80" fill="#fff3d6" stroke="#6b3e1e" stroke-width="2"/>` +
+      `<rect x="214" y="138" width="6" height="80" fill="#7a4b2a"/>` +
+      `<rect x="292" y="148" width="84" height="44" fill="#f7e2b8" stroke="#8f5f2e" stroke-width="1.4"/>` +
+      `<line x1="292" y1="163" x2="376" y2="163" stroke="#8f5f2e" stroke-width="1.5"/><line x1="292" y1="178" x2="376" y2="178" stroke="#8f5f2e" stroke-width="1.5"/>` +
+      `<rect x="300" y="152" width="10" height="10" rx="2" fill="#d35400"/><rect x="315" y="152" width="10" height="10" rx="2" fill="#27ae60"/><rect x="332" y="151" width="14" height="11" rx="2" fill="#e67e22"/><rect x="352" y="152" width="14" height="10" rx="2" fill="#c0392b"/>` +
+      `<ellipse cx="308" cy="172" rx="9" ry="5" fill="#d9c098" stroke="#7a623c"/><ellipse cx="328" cy="172" rx="9" ry="5" fill="#d9c098" stroke="#7a623c"/><rect x="346" y="167" width="22" height="10" fill="#8e44ad" rx="2"/>` +
+      person(268, 198, '#d9534f', '#3d3d3d', 'stand') +
+      `<rect x="234" y="188" width="54" height="28" fill="#8a5223" stroke="#4d2c10" stroke-width="1.5"/>` +
+      `<rect x="231" y="184" width="60" height="6" fill="#a86832" stroke="#4d2c10" stroke-width="1.2"/>` +
+      // 地基線
+      `<rect x="122" y="218" width="272" height="8" fill="#a99f8f"/>` +
+      // 三個指示標籤（甲＝樓上/住家，乙＝一樓屋內店鋪，丙＝屋簷與紅磚柱下的騎樓走廊）
+      arrow(382, 26, 342, 74) + lab(394, 24, '甲') +
+      arrow(388, 244, 342, 198) + lab(396, 248, '乙') +
+      arrow(168, 244, 168, 212) + lab(168, 248, '丙')
+    ),
+    // 老街全圖：甲＝廟宇，乙＝一般道路，丙＝老街店鋪前遮陽避雨的騎樓
+    oldstreet: () => S(440, 240,
+      `<defs><linearGradient id="skyOS" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#cde9ff"/><stop offset="100%" stop-color="#f2f9ff"/></linearGradient></defs>` +
+      `<rect width="440" height="240" fill="url(#skyOS)"/>` +
+      // 地面草地/人行磚與道路（乙）
+      `<rect x="0" y="154" width="440" height="86" fill="#d5cbb8"/>` +
+      `<polygon points="128,154 252,154 268,240 110,240" fill="#6f7780"/>` +
+      `<line x1="189" y1="164" x2="189" y2="234" stroke="#f8d866" stroke-width="3" stroke-dasharray="10 8"/>` +
+      // 左側：傳統廟宇（甲）— 燕尾飛簷、神龕與香爐
+      `<rect x="20" y="96" width="112" height="58" fill="#e59a3a" stroke="#6d3812" stroke-width="1.8"/>` +
+      `<rect x="30" y="96" width="8" height="58" fill="#b8291e"/><rect x="114" y="96" width="8" height="58" fill="#b8291e"/>` +
+      `<path d="M6 98 Q40 84 76 58 Q112 84 146 98 Q132 104 116 98 L36 98 Q20 104 6 98 Z" fill="#c0392b" stroke="#6c1c14" stroke-width="2"/>` +
+      `<path d="M22 86 Q76 44 130 86" fill="none" stroke="#f3c13a" stroke-width="3"/>` +
+      `<circle cx="76" cy="54" r="5" fill="#f3c13a" stroke="#7d5307"/>` +
+      `<path d="M58 154 V120 a18 18 0 0 1 36 0 V154 Z" fill="#6d2212" stroke="#3c1108" stroke-width="1.5"/>` +
+      `<rect x="48" y="154" width="56" height="7" fill="#a89e8c"/>` +
+      `<rect x="69" y="142" width="14" height="10" rx="2" fill="#d49b35" stroke="#664509"/>` +
+      // 右側：兩層紅磚老街連棟街屋 + 清楚的拱廊騎樓（丙）
+      `<rect x="252" y="54" width="176" height="52" fill="#c96b43" stroke="#6b3019" stroke-width="2"/>` +
+      `<rect x="248" y="46" width="184" height="10" fill="#7c3f23" stroke="#4a2210" stroke-width="1.5"/>` +
+      `<rect x="270" y="68" width="24" height="24" fill="#a7d7ff" stroke="#5a2e16" stroke-width="1.4"/>` +
+      `<rect x="314" y="68" width="24" height="24" fill="#a7d7ff" stroke="#5a2e16" stroke-width="1.4"/>` +
+      `<rect x="358" y="68" width="24" height="24" fill="#a7d7ff" stroke="#5a2e16" stroke-width="1.4"/>` +
+      `<rect x="252" y="106" width="176" height="54" fill="#634028" stroke="#4a2210" stroke-width="1.6"/>` +
+      `<rect x="250" y="104" width="180" height="8" fill="#8b4d2a"/>` +
+      // 騎樓柱與拱門 + 騎樓下燈籠與行人
+      [252, 296, 340, 384].map(x =>
+        `<path d="M${x} 160 V126 q20 -18 40 0 V160 h-8 V130 q-12 -12 -24 0 V160 Z" fill="#c96b43" stroke="#6b3019" stroke-width="1.4"/>` +
+        `<circle cx="${x + 20}" cy="126" r="4" fill="#f39c12" stroke="#a84300"/>`
+      ).join('') +
+      `<rect x="250" y="158" width="182" height="8" fill="#d9a87e" stroke="#7a4b2a"/>` +
+      person(320, 152, '#27ae60', '#2c3e50', 'walk') +
+      person(368, 152, '#e67e22', '#34495e', 'stand') +
+      // 指示標籤
+      arrow(76, 36, 76, 52) + lab(76, 22, '甲') +
+      arrow(189, 200, 189, 182) + lab(189, 214, '乙') +
+      arrow(342, 198, 342, 154) + lab(342, 214, '丙')
+    ),
+    // 青維的戶外寫生素描：單點透視老街騎樓長廊（左側拱柱與陽光街道、上方木樑與燈籠、右側店鋪招牌、走廊下行人）
+    arcade: () => S(400, 230,
+      `<rect width="400" height="230" fill="#fbf4e3" stroke="#d5c6a5" stroke-width="2"/>` +
+      // 走廊透視外框：左外光亮街道、深處走廊、右店面牆、地板
+      `<polygon points="22,22 164,96 164,146 22,202" fill="#e9f2f7"/>` +
+      `<polygon points="164,96 226,96 226,146 164,146" fill="#e7dcc4"/>` +
+      `<polygon points="22,22 378,22 226,96 164,96" fill="#ead8b8"/>` +
+      `<polygon points="22,202 164,146 226,146 378,202" fill="#efe4cf"/>` +
+      `<polygon points="378,22 226,96 226,146 378,202" fill="#f4ead6"/>` +
+      // 透視骨架線
+      `<g stroke="#3d352e" fill="none" stroke-linecap="round" stroke-linejoin="round">` +
+      `<line x1="22" y1="22" x2="164" y2="96" stroke-width="2"/>` +
+      `<line x1="378" y1="22" x2="226" y2="96" stroke-width="2"/>` +
+      `<line x1="22" y1="202" x2="164" y2="146" stroke-width="2"/>` +
+      `<line x1="378" y1="202" x2="226" y2="146" stroke-width="2"/>` +
+      `<rect x="164" y="96" width="62" height="50" stroke-width="1.6"/>` +
+      // 左側拱廊騎樓磚柱（從近到遠）
+      [[44, 34, 194, 12], [88, 57, 177, 9], [122, 74, 163, 7], [146, 87, 153, 5]].map(([x, y1, y2, w]) =>
+        `<rect x="${x}" y="${y1}" width="${w}" height="${y2 - y1}" fill="#dfc4a0" stroke="#3d352e" stroke-width="1.6"/>`
+      ).join('') +
+      // 柱間拱形屋簷線與天花橫樑
+      `<path d="M56 54 Q72 40 88 68 M97 72 Q110 60 122 84 M129 86 Q138 78 146 94" stroke-width="1.6"/>` +
+      `<line x1="44" y1="34" x2="352" y2="34" stroke-width="1.4"/><line x1="88" y1="57" x2="306" y2="57" stroke-width="1.3"/><line x1="122" y1="74" x2="269" y2="74" stroke-width="1.1"/>` +
+      // 天花板懸掛燈籠
+      `<ellipse cx="290" cy="48" rx="9" ry="11" fill="#f2b880" stroke-width="1.4"/><line x1="290" y1="34" x2="290" y2="37"/>` +
+      `<ellipse cx="242" cy="68" rx="7" ry="8.5" fill="#f2b880" stroke-width="1.3"/><line x1="242" y1="57" x2="242" y2="59.5"/>` +
+      `<ellipse cx="208" cy="83" rx="5" ry="6" fill="#f2b880" stroke-width="1.2"/><line x1="208" y1="74" x2="208" y2="77"/>` +
+      // 右側店家門面與木招牌
+      `<polygon points="348,60 318,74 318,176 348,190" fill="#e5d4b5" stroke-width="1.5"/>` +
+      `<polygon points="300,82 276,93 276,160 300,170" fill="#e5d4b5" stroke-width="1.3"/>` +
+      `<rect x="330" y="68" width="16" height="44" fill="#fff8e8" stroke-width="1.4"/><text x="338" y="86" font-size="10" text-anchor="middle" fill="#3d352e" stroke="none">米</text><text x="338" y="100" font-size="10" text-anchor="middle" fill="#3d352e" stroke="none">店</text>` +
+      // 地板磚格透視
+      `<line x1="96" y1="202" x2="182" y2="146" stroke-width="1" stroke-dasharray="4 3"/>` +
+      `<line x1="200" y1="202" x2="196" y2="146" stroke-width="1" stroke-dasharray="4 3"/>` +
+      `<line x1="300" y1="202" x2="212" y2="146" stroke-width="1" stroke-dasharray="4 3"/>` +
+      `<line x1="90" y1="175" x2="310" y2="175" stroke-width="1" stroke-dasharray="5 3"/>` +
+      `<line x1="136" y1="158" x2="256" y2="158" stroke-width="1" stroke-dasharray="5 3"/>` +
+      // 屋簷下行走的人（鉛筆素描感）
+      `<circle cx="182" cy="126" r="5" fill="#fdf6e7" stroke-width="1.4"/><path d="M175 148 l3 -16 h8 l3 16" fill="#d9cbb3" stroke-width="1.3"/>` +
+      `<circle cx="242" cy="144" r="6" fill="#fdf6e7" stroke-width="1.5"/><path d="M234 172 l4 -21 h9 l3 21" fill="#cbb99b" stroke-width="1.4"/>` +
+      `</g><text x="200" y="220" font-size="12" text-anchor="middle" fill="#5e5243" font-weight="600">（青維的戶外寫生素描）</text>`
+    ),
+    // 布農族木刻畫曆：木板刀刻凹槽紋理（上排農事／祭典符號，下排連續刻畫三角形代表每一天）
     woodcal: () => {
-      let b = `<rect x="10" y="20" width="300" height="130" rx="10" fill="#c79a5b" stroke="#6b4a1f" stroke-width="3"/>`;
-      const ic = ['M40 60 a12 12 0 1 0 18 0', 'M90 80 v-30 m-8 10 l8 -10 l8 10', 'M140 50 a6 6 0 1 0 0.1 0 M140 62 v20 m-10 -12 h20', 'M180 70 q12 -16 24 0 q12 16 24 0', 'M250 55 l10 -10 l10 10 l-10 30 z'];
-      ic.forEach(d => b += `<path d="${d}" fill="none" stroke="#3b2510" stroke-width="3"/>`);
-      for (let i = 0; i < 14; i++) b += `<path d="M${30 + i * 19} 135 l7 -14 l7 14 z" fill="#3b2510"/>`;
-      return S(320, 170, b + `<text x="160" y="166" font-size="11" text-anchor="middle" fill="#555">木板上刻著符號，下方一排三角形</text>`);
+      let b = `<defs><linearGradient id="woodG" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c48a4c"/><stop offset="50%" stop-color="#b57a3e"/><stop offset="100%" stop-color="#9e652e"/></linearGradient></defs>`;
+      b += `<rect x="14" y="18" width="392" height="156" rx="10" fill="url(#woodG)" stroke="#5b3614" stroke-width="3.5"/>`;
+      b += `<rect x="22" y="26" width="376" height="140" rx="6" fill="none" stroke="#6e431a" stroke-width="1.6"/>`;
+      // 木紋線
+      b += [46, 78, 108, 146].map(y => `<path d="M24 ${y} Q130 ${y - 4} 220 ${y + 2} T396 ${y - 1}" fill="none" stroke="#8b5523" stroke-width="1" opacity="0.55"/>`).join('');
+      // 分區線與分隔水平槽線（刀刻深槽＋淺緣反光）
+      [104, 184, 260, 326].forEach(x => b += `<line x1="${x}" y1="30" x2="${x}" y2="112" stroke="#3b200a" stroke-width="2.4"/><line x1="${x + 2}" y1="30" x2="${x + 2}" y2="112" stroke="#dfa86b" stroke-width="1" opacity="0.5"/>`);
+      b += `<line x1="26" y1="114" x2="394" y2="114" stroke="#3b200a" stroke-width="2.6"/><line x1="26" y1="116" x2="394" y2="116" stroke="#dfa86b" stroke-width="1" opacity="0.6"/>`;
+      // 刀刻符號：1.播種與弦月 2.小米穗 3.狩獵人物 4.野豬/山鹿 5.雙人牽手祭典
+      const glyphs = [
+        `<path d="M52 50 a14 14 0 1 0 18 16 a10 10 0 1 1 -18 -16 Z" fill="#3b200a"/><path d="M72 86 l8 -14 l8 14 M80 72 v22" fill="none" stroke="#3b200a" stroke-width="2.8" stroke-linecap="round"/>`,
+        `<path d="M144 96 V50 M144 52 l-12 -10 M144 62 l12 -10 M144 72 l-12 -10 M144 82 l12 -10" fill="none" stroke="#3b200a" stroke-width="3" stroke-linecap="round"/>`,
+        `<circle cx="218" cy="48" r="7" fill="none" stroke="#3b200a" stroke-width="2.8"/><path d="M218 56 v24 l-10 16 M218 80 l10 16 M204 66 h28 M234 52 v36" fill="none" stroke="#3b200a" stroke-width="2.8" stroke-linecap="round"/>`,
+        `<path d="M276 80 c0 -16 32 -16 32 0 c0 8 -8 12 -16 12 c-8 0 -16 -4 -16 -12 Z M282 90 v10 M302 90 v10 M292 68 l-5 -12 M298 68 l5 -12" fill="none" stroke="#3b200a" stroke-width="2.8" stroke-linecap="round"/>`,
+        `<circle cx="348" cy="50" r="6" fill="none" stroke="#3b200a" stroke-width="2.6"/><circle cx="372" cy="50" r="6" fill="none" stroke="#3b200a" stroke-width="2.6"/><path d="M348 56 v22 l-8 14 M348 78 l7 14 M372 56 v22 l-7 14 M372 78 l8 14 M336 66 h48" fill="none" stroke="#3b200a" stroke-width="2.6" stroke-linecap="round"/>`
+      ];
+      b += glyphs.join('');
+      // 下排連續刀刻三角形（每一天）
+      for (let i = 0; i < 16; i++) {
+        const tx = 30 + i * 22.5;
+        b += `<polygon points="${tx},154 ${tx + 8},131 ${tx + 16},154" fill="#3b200a"/><polyline points="${tx + 16},154 ${tx + 8},131" fill="none" stroke="#dfa86b" stroke-width="1" opacity="0.5"/>`;
+      }
+      return S(420, 210, b + `<text x="210" y="196" font-size="13" font-weight="700" text-anchor="middle" fill="#4f3923">布農族古文物</text>`);
     },
-    mooncard: () => S(240, 220, `<rect x="10" y="10" width="220" height="200" rx="14" fill="#1d2b53" stroke="#e8c26a" stroke-width="4"/>` +
-      `<circle cx="160" cy="70" r="36" fill="#fff3b0"/><circle cx="70" cy="160" r="26" fill="#d58a3a" stroke="#8a5220" stroke-width="3"/><path d="M58 160 h24 M70 148 v24" stroke="#8a5220" stroke-width="2"/>` +
-      `<circle cx="150" cy="165" r="24" fill="#b7d65a"/><path d="M150 141 l4 -8" stroke="#4a7a1a" stroke-width="3"/>`),
-    zongzi: () => S(260, 170, `<ellipse cx="130" cy="140" rx="110" ry="20" fill="#e6e6e6" stroke="#999"/>` +
-      [[80, 120], [150, 120], [115, 95]].map(([x, y]) => `<path d="M${x - 30} ${y + 15} L${x} ${y - 30} L${x + 30} ${y + 15} Z" fill="#5c9e3a" stroke="#2f5e1a" stroke-width="2"/><path d="M${x - 22} ${y} h44" stroke="#c9a46a" stroke-width="3"/>`).join('') +
-      `<path d="M120 40 q5 -14 0 -26 M135 40 q5 -14 0 -26" stroke="#bbb" fill="none" stroke-width="2"/>`),
-    splash: () => S(300, 180, `<rect width="300" height="180" fill="#e8f6ff"/>` +
-      [[70, 110, '#e67e22'], [150, 100, '#8e44ad'], [230, 110, '#16a085']].map(([x, y, c]) => `<circle cx="${x}" cy="${y - 38}" r="14" fill="#f1c27d"/><rect x="${x - 14}" y="${y - 24}" width="28" height="44" rx="8" fill="${c}"/><rect x="${x - 6}" y="${y + 20}" width="12" height="30" fill="#555"/>`).join('') +
-      `<path d="M95 80 q25 -30 45 -5 M175 75 q25 -30 40 5" fill="none" stroke="#3498db" stroke-width="4" stroke-dasharray="6 5"/>` +
-      `<circle cx="120" cy="60" r="4" fill="#3498db"/><circle cx="200" cy="58" r="4" fill="#3498db"/><circle cx="110" cy="72" r="3" fill="#3498db"/>`),
-    almanac1: () => S(300, 230, `<rect x="5" y="5" width="290" height="220" rx="6" fill="#fff8e6" stroke="#b03a2e" stroke-width="3"/>` +
-      `<rect x="15" y="15" width="120" height="90" fill="#fff" stroke="#b03a2e"/><text x="75" y="55" font-size="26" text-anchor="middle" fill="#b03a2e" font-weight="bold">12月</text><text x="75" y="88" font-size="30" text-anchor="middle" fill="#b03a2e">3日</text>` +
-      `<rect x="145" y="15" width="140" height="40" fill="#fff" stroke="#b03a2e"/><text x="215" y="41" font-size="16" text-anchor="middle">大雪　小雪</text>` +
-      `<rect x="145" y="62" width="140" height="80" fill="#fff" stroke="#b03a2e"/><text x="160" y="85" font-size="14" fill="#b03a2e">宜</text><text x="180" y="85" font-size="12">嫁娶 祭祀 開市</text><text x="160" y="120" font-size="14">忌</text><text x="180" y="120" font-size="12">動土 安葬</text>` +
-      `<rect x="15" y="150" width="270" height="65" fill="#fff" stroke="#b03a2e"/><text x="25" y="175" font-size="12">本月宜種：高麗菜、蘿蔔、茼蒿</text><text x="25" y="200" font-size="12">漁獲：烏魚、白帶魚</text>` +
-      lab(28, 30, '甲') + lab(278, 22, '乙') + lab(278, 72, '丙') + lab(270, 162, '丁')),
-    almanac2: () => S(330, 250, `<rect x="5" y="5" width="320" height="240" rx="6" fill="#fff8e6" stroke="#b03a2e" stroke-width="3"/>` +
-      [['12月3日 星期六', '農曆十一月初十', '宜：嫁娶 納采 祭祀 祈福 會親友 出行', '忌：動土 破土'], ['12月4日 星期日', '農曆十一月十一', '宜：裁衣 納財 掃舍', '忌：嫁娶 開市']].map((d, i) => {
-        const x = 15 + i * 155;
-        return `<rect x="${x}" y="15" width="145" height="150" fill="#fff" stroke="#b03a2e"/><text x="${x + 72}" y="40" font-size="15" text-anchor="middle" fill="#b03a2e" font-weight="bold">${d[0]}</text><text x="${x + 72}" y="62" font-size="12" text-anchor="middle">${d[1]}</text>` +
-          `<foreignObject x="${x + 6}" y="74" width="134" height="88"><div xmlns="http://www.w3.org/1999/xhtml" style="font-size:12px;line-height:1.5">${d[2]}<br/>${d[3]}</div></foreignObject>`;
-      }).join('') +
-      `<rect x="15" y="172" width="300" height="64" fill="#fff" stroke="#b03a2e"/><text x="25" y="194" font-size="12">（臺灣北部）適宜栽培作物：甘藍、芥菜、蘿蔔</text><text x="25" y="220" font-size="12">（臺灣南部）適宜栽培作物：番茄、洋蔥</text>` +
-      lab(28, 30, '1') + lab(70, 120, '2') + lab(300, 30, '3') + lab(300, 186, '4')),
+    // 立體三角竹葉粽子（含竹葉葉脈、棉線、微開糯米與鹹蛋黃餡、熱氣）
+    zongzi: () => S(360, 220,
+      `<rect width="360" height="220" fill="#fffaf0"/>` +
+      `<ellipse cx="180" cy="176" rx="140" ry="26" fill="#d9d2c5"/><ellipse cx="180" cy="170" rx="134" ry="24" fill="#fff" stroke="#4c78a8" stroke-width="3"/><ellipse cx="180" cy="170" rx="112" ry="17" fill="none" stroke="#9bb8d8" stroke-width="1.2"/>` +
+      // 後排左粽
+      `<g transform="translate(124,132)"><polygon points="-46,24 -4,-34 32,20" fill="#5b8e36" stroke="#2c4f16" stroke-width="2"/><polygon points="-4,-34 46,16 32,20" fill="#416e24" stroke="#2c4f16" stroke-width="2"/><path d="M-24 2 L14 0 M-32 14 L24 11" stroke="#365c1e" stroke-width="1.3"/><path d="M-4 -34 L12 22 M-22 -4 L38 -2" stroke="#d9bc82" stroke-width="2.8" fill="none"/></g>` +
+      // 後排右粽
+      `<g transform="translate(232,134)"><polygon points="-40,22 0,-36 42,20" fill="#639a3c" stroke="#2c4f16" stroke-width="2"/><polygon points="0,-36 52,14 42,20" fill="#457527" stroke="#2c4f16" stroke-width="2"/><path d="M-20 4 L22 2 M-28 14 L32 13" stroke="#365c1e" stroke-width="1.3"/><path d="M0 -36 L14 21 M-22 -4 L44 -2" stroke="#d9bc82" stroke-width="2.8" fill="none"/></g>` +
+      // 前排微開露餡三角粽（明顯呈現糯米與三角形狀）
+      `<g transform="translate(178,144)"><polygon points="-50,24 -2,-38 38,24" fill="#6da843" stroke="#2c4f16" stroke-width="2.2"/><polygon points="-2,-38 50,18 38,24" fill="#4b7f29" stroke="#2c4f16" stroke-width="2.2"/><polygon points="-16,-8 4,-26 18,-6 4,8" fill="#fffdf6" stroke="#b5a684" stroke-width="1.2"/><circle cx="3" cy="-9" r="6" fill="#f39c12"/><path d="M-2 -38 C-14 -48 -24 -42 -16 -30" fill="none" stroke="#d9bc82" stroke-width="2.5"/><path d="M-2 -38 L10 24 M-28 2 L42 0" stroke="#d9bc82" stroke-width="3" fill="none"/></g>` +
+      // 熱氣
+      `<path d="M148 76 q-8 -16 2 -30 M180 68 q10 -16 -2 -32 M214 78 q-8 -16 2 -28" fill="none" stroke="#c7bfb0" stroke-width="2.8" stroke-linecap="round"/>`
+    ),
+    // 中秋桌遊圖卡：金色畫框內有滿月＋玉兔、切開蛋黃月餅、柚子＋果肉（無燈會提示）
+    mooncard: () => S(320, 260,
+      `<rect x="12" y="10" width="296" height="240" rx="18" fill="#182756" stroke="#e4b95b" stroke-width="5"/>` +
+      `<rect x="22" y="20" width="276" height="220" rx="12" fill="none" stroke="#f6d887" stroke-width="1.5" stroke-dasharray="6 4"/>` +
+      // 星星
+      [[48, 44], [84, 34], [268, 46], [56, 98], [262, 128]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#ffeaa7"/>`).join('') +
+      // 滿月與玉兔剪影
+      `<circle cx="192" cy="84" r="46" fill="#ffeaa7" opacity="0.24"/><circle cx="192" cy="84" r="38" fill="#fff1a8" stroke="#f7d36a" stroke-width="2"/>` +
+      `<g fill="#d6b458" opacity="0.7"><ellipse cx="196" cy="92" rx="10" ry="12"/><circle cx="188" cy="78" r="6"/><ellipse cx="186" cy="67" rx="2.3" ry="7" transform="rotate(-15 186 67)"/><ellipse cx="191" cy="67" rx="2.3" ry="7" transform="rotate(8 191 67)"/><circle cx="206" cy="96" r="3.5"/></g>` +
+      // 月餅（左下：雕花外皮＋切塊見蛋黃）
+      `<circle cx="94" cy="176" r="32" fill="#c97a2e" stroke="#7d4312" stroke-width="2.5"/>` +
+      `<circle cx="94" cy="176" r="24" fill="#df9143" stroke="#9e5a1b" stroke-width="1.5"/><path d="M78 176 h32 M94 160 v32 M82 164 l24 24 M106 164 l-24 24" stroke="#8a4b12" stroke-width="2" stroke-linecap="round"/>` +
+      `<path d="M126 196 L152 178 A22 22 0 0 1 154 206 Z" fill="#9a561d" stroke="#66340c" stroke-width="1.5"/><circle cx="144" cy="193" r="6" fill="#f39c12"/>` +
+      // 柚子（右下：梨形綠柚＋葉片＋兩瓣果肉）
+      `<path d="M236 138 c-16 12 -24 28 -24 44 c0 16 12 24 26 24 c14 0 26 -8 26 -24 c0 -16 -8 -32 -28 -44 Z" fill="#8dbb43" stroke="#456b16" stroke-width="2.2"/>` +
+      `<path d="M236 138 q2 -10 8 -14 M236 134 q14 -12 22 -2 q-10 8 -22 2" fill="#4c8c2b" stroke="#2d5a16" stroke-width="1.5"/>` +
+      `<path d="M190 212 q16 -12 30 0 q-14 10 -30 0 Z" fill="#fff4b8" stroke="#c89e3c" stroke-width="1.2"/>` +
+      `<path d="M196 222 q16 -10 30 2 q-14 8 -30 -2 Z" fill="#fff4b8" stroke="#c89e3c" stroke-width="1.2"/>`
+    ),
+    // 潑水節（東南亞新年：彩旗、銀缽與水桶潑水祝福、合十微笑）
+    splash: () => S(420, 240,
+      `<defs><linearGradient id="skySP" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d7f2ff"/><stop offset="100%" stop-color="#f5fbff"/></linearGradient></defs>` +
+      `<rect width="420" height="240" fill="url(#skySP)"/>` +
+      `<rect x="0" y="196" width="420" height="44" fill="#d8e9d2"/>` +
+      // 節慶彩旗
+      `<path d="M10 24 Q210 52 410 24" fill="none" stroke="#7f8c8d" stroke-width="1.8"/>` +
+      [42, 92, 142, 192, 242, 292, 342, 378].map((x, i) => `<polygon points="${x},30 ${x + 22},32 ${x + 11},52" fill="${['#e74c3c', '#f1c40f', '#2ecc71', '#3498db'][i % 4]}"/>`).join('') +
+      // 左側人物：端銀缽潑水
+      `<circle cx="96" cy="110" r="17" fill="#eab88f" stroke="#5a3b22" stroke-width="1.5"/><path d="M80 105 q16 -18 32 0" fill="#1e1b18"/><circle cx="90" cy="110" r="1.8" fill="#2c221e"/><circle cx="102" cy="110" r="1.8" fill="#2c221e"/><path d="M90 118 q6 5 12 0" fill="none" stroke="#8a4b2a" stroke-width="1.8"/>` +
+      `<rect x="78" y="128" width="36" height="44" rx="10" fill="#e67e22" stroke="#8c4709" stroke-width="1.5"/><rect x="84" y="172" width="10" height="28" fill="#34495e"/><rect x="98" y="172" width="10" height="28" fill="#34495e"/>` +
+      `<path d="M112 138 l20 -10" stroke="#eab88f" stroke-width="6" stroke-linecap="round"/><ellipse cx="136" cy="126" rx="13" ry="7" transform="rotate(-24 136 126)" fill="#cfd8dc" stroke="#607d8b" stroke-width="1.5"/>` +
+      // 中間人物：雙手合十接受祝福與潑水
+      `<circle cx="210" cy="108" r="17" fill="#eab88f" stroke="#5a3b22" stroke-width="1.5"/><path d="M194 103 q16 -18 32 0" fill="#1e1b18"/><circle cx="204" cy="108" r="1.8" fill="#2c221e"/><circle cx="216" cy="108" r="1.8" fill="#2c221e"/><path d="M204 116 q6 5 12 0" fill="none" stroke="#8a4b2a" stroke-width="1.8"/>` +
+      `<rect x="192" y="126" width="36" height="46" rx="10" fill="#8e44ad" stroke="#4d1e61" stroke-width="1.5"/><rect x="198" y="172" width="10" height="28" fill="#2c3e50"/><rect x="212" y="172" width="10" height="28" fill="#2c3e50"/>` +
+      `<path d="M195 142 l15 -6 l15 6" fill="none" stroke="#eab88f" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+      // 右側人物：拿水桶潑水
+      `<circle cx="324" cy="110" r="17" fill="#eab88f" stroke="#5a3b22" stroke-width="1.5"/><path d="M308 105 q16 -18 32 0" fill="#1e1b18"/><circle cx="318" cy="110" r="1.8" fill="#2c221e"/><circle cx="330" cy="110" r="1.8" fill="#2c221e"/><path d="M318 118 q6 5 12 0" fill="none" stroke="#8a4b2a" stroke-width="1.8"/>` +
+      `<rect x="306" y="128" width="36" height="44" rx="10" fill="#16a085" stroke="#0c5c4c" stroke-width="1.5"/><rect x="312" y="172" width="10" height="28" fill="#34495e"/><rect x="326" y="172" width="10" height="28" fill="#34495e"/>` +
+      `<path d="M308 138 l-18 -12" stroke="#eab88f" stroke-width="6" stroke-linecap="round"/><polygon points="274,116 292,126 286,142 268,132" fill="#ff7675" stroke="#b33939" stroke-width="1.5"/>` +
+      // 潑水弧線與水花水滴
+      `<path d="M144 114 Q174 72 204 94" fill="none" stroke="#3498db" stroke-width="4.5" stroke-dasharray="9 6" stroke-linecap="round"/>` +
+      `<path d="M270 112 Q242 70 218 94" fill="none" stroke="#3498db" stroke-width="4.5" stroke-dasharray="9 6" stroke-linecap="round"/>` +
+      [[154, 92, 5], [168, 78, 4.5], [186, 84, 4], [256, 86, 5], [238, 76, 4.5], [224, 86, 4], [198, 76, 3.5], [218, 74, 3.5]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#5dade2" stroke="#2980b9" stroke-width="1"/>`).join('')
+    ),
+    // 農民曆１：甲=月分日期、乙=節氣、丙=宜忌活動、丁=適栽作物與漁獲（標籤放角落外緣不遮字）
+    almanac1: () => S(400, 290,
+      `<rect x="6" y="6" width="388" height="278" rx="10" fill="#fff8e8" stroke="#b03a2e" stroke-width="3.2"/>` +
+      // 甲：左上日期欄
+      `<rect x="16" y="16" width="166" height="154" rx="6" fill="#fff" stroke="#b03a2e" stroke-width="1.8"/>` +
+      `<rect x="16" y="16" width="166" height="32" rx="4" fill="#c0392b"/><text x="108" y="38" font-size="16" font-weight="700" text-anchor="middle" fill="#fff">國曆 12月</text>` +
+      `<text x="99" y="114" font-size="54" font-weight="800" text-anchor="middle" fill="#b03a2e">3</text>` +
+      `<text x="99" y="138" font-size="14" font-weight="700" text-anchor="middle" fill="#444">星期六</text>` +
+      `<text x="99" y="159" font-size="13" text-anchor="middle" fill="#7a4a12">農曆 十一月初十</text>` +
+      lab(32, 32, '甲') +
+      // 乙：右上節氣欄
+      `<rect x="192" y="16" width="192" height="52" rx="6" fill="#fff" stroke="#b03a2e" stroke-width="1.8"/>` +
+      `<rect x="192" y="16" width="192" height="22" rx="4" fill="#fbe8e4"/><text x="276" y="32" font-size="13" font-weight="700" text-anchor="middle" fill="#922b21">節　氣</text>` +
+      `<text x="288" y="57" font-size="16" font-weight="700" text-anchor="middle" fill="#333">小雪　・　大雪</text>` +
+      lab(368, 32, '乙') +
+      // 丙：中右宜忌活動欄
+      `<rect x="192" y="76" width="192" height="94" rx="6" fill="#fff" stroke="#b03a2e" stroke-width="1.8"/>` +
+      `<rect x="202" y="88" width="24" height="24" rx="5" fill="#c0392b"/><text x="214" y="106" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">宜</text>` +
+      `<text x="234" y="106" font-size="14" font-weight="700" fill="#2c241d">嫁娶 祭祀 開市</text>` +
+      `<rect x="202" y="128" width="24" height="24" rx="5" fill="#4a4a4a"/><text x="214" y="146" font-size="14" font-weight="700" text-anchor="middle" fill="#fff">忌</text>` +
+      `<text x="234" y="146" font-size="14" fill="#4a4a4a">動土 安葬</text>` +
+      lab(368, 92, '丙') +
+      // 丁：底部作物與漁獲欄
+      `<rect x="16" y="180" width="368" height="92" rx="6" fill="#fff" stroke="#b03a2e" stroke-width="1.8"/>` +
+      `<rect x="16" y="180" width="368" height="24" rx="4" fill="#fbe8e4"/><text x="190" y="197" font-size="13" font-weight="700" text-anchor="middle" fill="#922b21">本月適宜作物與漁獲</text>` +
+      `<text x="28" y="228" font-size="14" fill="#2b4c24" font-weight="700">本月宜種：高麗菜、蘿蔔、茼蒿</text>` +
+      `<text x="28" y="256" font-size="14" fill="#1e5378" font-weight="700">當令漁獲：烏魚、白帶魚</text>` +
+      lab(368, 196, '丁')
+    ),
+    // 農民曆２：純 SVG <text> 排版（編號1=12/3日期, 2=12/3宜忌, 3=12/4日期, 4=南北適宜作物），完全不重疊
+    almanac2: () => S(440, 300,
+      `<rect x="6" y="6" width="428" height="288" rx="10" fill="#fff8e8" stroke="#b03a2e" stroke-width="3.2"/>` +
+      // 左欄 12/3（編號1、2）
+      `<rect x="16" y="16" width="198" height="172" rx="6" fill="#fff" stroke="#b03a2e" stroke-width="1.8"/>` +
+      `<rect x="16" y="16" width="198" height="50" rx="4" fill="#b83227"/>` +
+      `<text x="124" y="38" font-size="16" font-weight="800" text-anchor="middle" fill="#fff">12月3日 星期六</text>` +
+      `<text x="124" y="58" font-size="13" text-anchor="middle" fill="#ffe9c8">農曆 十一月初十</text>` +
+      lab(32, 34, '1') +
+      `<rect x="24" y="76" width="22" height="22" rx="4" fill="#c0392b"/><text x="35" y="92" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">宜</text>` +
+      `<text x="52" y="92" font-size="13" font-weight="700" fill="#2b241e">嫁娶、納采、祭祀</text>` +
+      `<text x="52" y="114" font-size="13" font-weight="700" fill="#2b241e">祈福、會親友、出行</text>` +
+      `<rect x="24" y="138" width="22" height="22" rx="4" fill="#555"/><text x="35" y="154" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">忌</text>` +
+      `<text x="52" y="154" font-size="13" fill="#444">動土、破土</text>` +
+      lab(196, 170, '2') +
+      // 右欄 12/4（編號3）
+      `<rect x="226" y="16" width="198" height="172" rx="6" fill="#fff" stroke="#b03a2e" stroke-width="1.8"/>` +
+      `<rect x="226" y="16" width="198" height="50" rx="4" fill="#b83227"/>` +
+      `<text x="314" y="38" font-size="16" font-weight="800" text-anchor="middle" fill="#fff">12月4日 星期日</text>` +
+      `<text x="314" y="58" font-size="13" text-anchor="middle" fill="#ffe9c8">農曆 十一月十一</text>` +
+      lab(406, 34, '3') +
+      `<rect x="234" y="76" width="22" height="22" rx="4" fill="#c0392b"/><text x="245" y="92" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">宜</text>` +
+      `<text x="262" y="92" font-size="13" font-weight="700" fill="#2b241e">裁衣、納財、掃舍</text>` +
+      `<rect x="234" y="138" width="22" height="22" rx="4" fill="#555"/><text x="245" y="154" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">忌</text>` +
+      `<text x="262" y="154" font-size="13" fill="#444">嫁娶、開市</text>` +
+      // 下方作物欄（編號4）
+      `<rect x="16" y="198" width="408" height="86" rx="6" fill="#fff" stroke="#b03a2e" stroke-width="1.8"/>` +
+      `<rect x="16" y="198" width="408" height="22" rx="4" fill="#fbe8e4"/><text x="208" y="214" font-size="12.5" font-weight="700" text-anchor="middle" fill="#922b21">各區適宜栽培作物</text>` +
+      `<text x="28" y="246" font-size="14" font-weight="700" fill="#2b4c24">（臺灣北部）適宜栽培作物：甘藍、芥菜、蘿蔔</text>` +
+      `<text x="28" y="271" font-size="14" font-weight="700" fill="#2b4c24">（臺灣南部）適宜栽培作物：番茄、洋蔥</text>` +
+      lab(406, 214, '4')
+    ),
     dehua: () => cal('德華的十二月行事曆', 2025, 12, { 19: '戶外\n教育', 27: '回爺爺家' }, { weekly: { 2: '畫畫課' } }),
-    junxi: () => cal('俊熙的一月行事曆', 2026, 1, { 10: '社區\n打掃', 11: '全家\n爬山', 17: '學校\n運動會', 18: '外婆家', 23: '寒假\n開始', 24: '參訪臺中\n科博館', 25: '全家\n看電影' }),
-    junhan: () => S(380, 150, `<rect x="2" y="2" width="376" height="146" rx="8" fill="#fffdf6" stroke="#8a6d3b" stroke-width="2"/><text x="190" y="24" font-size="16" text-anchor="middle" font-weight="bold">君漢的一週行事曆（國曆11月）</text>` +
-      [['一 11/10', '上學'], ['二 11/11', '上學\n游泳課'], ['三 11/12', '上學'], ['四 11/13', '上學\n圖書館'], ['五 11/14', '上學'], ['六 11/15', '買文具\n看電影'], ['日 11/16', '幫忙顧\n家裡的店']].map((d, i) => {
-        const x = 8 + i * 52, we = i >= 5;
-        return `<rect x="${x}" y="34" width="50" height="108" rx="4" fill="${we ? '#fdecea' : '#fff'}" stroke="#ddd"/><text x="${x + 25}" y="52" font-size="11" text-anchor="middle" fill="${we ? '#c0392b' : '#333'}">${d[0]}</text>` + d[1].split('\n').map((l, k) => `<text x="${x + 25}" y="${78 + k * 16}" font-size="11" text-anchor="middle">${l}</text>`).join('');
-      }).join('')),
-    oct: () => cal('十月行事曆', 2025, 10, { 10: '甲', 25: '運動會' }),
+    junxi: () => cal('2026年 俊熙的一月行事曆', 2026, 1, { 10: '社區\n打掃', 11: '全家\n爬山', 17: '學校\n運動會', 18: '外婆家', 23: '寒假\n開始', 24: '參訪臺中\n科博館', 25: '全家\n看電影' }),
+    junhan: () => {
+      const days = [
+        ['一 11/10', ['上學']],
+        ['二 11/11', ['上學', '游泳課']],
+        ['三 11/12', ['上學']],
+        ['四 11/13', ['上學', '圖書館']],
+        ['五 11/14', ['上學']],
+        ['六 11/15', ['買文具', '看電影']],
+        ['日 11/16', ['幫忙顧', '家裡的店']]
+      ];
+      return S(468, 205,
+        `<rect x="3" y="4" width="462" height="197" rx="12" fill="#fffdf7" stroke="#8a6d3b" stroke-width="2.2"/>` +
+        `<rect x="3" y="4" width="462" height="36" rx="12" fill="#f4e6c8"/><rect x="3" y="26" width="462" height="14" fill="#f4e6c8"/>` +
+        `<text x="234" y="28" font-size="17" text-anchor="middle" font-weight="800" fill="#4f3312">君漢的一週行事曆（11月）</text>` +
+        days.map((d, i) => {
+          const x = 10 + i * 64, we = i >= 5;
+          return `<rect x="${x}" y="46" width="62" height="146" rx="7" fill="${we ? '#fef1f0' : '#fff'}" stroke="${we ? '#e8b6b2' : '#dfd6c7'}" stroke-width="1.4"/>` +
+            `<rect x="${x}" y="46" width="62" height="24" rx="7" fill="${we ? '#f9d8d5' : '#efe7d6'}"/><rect x="${x}" y="60" width="62" height="10" fill="${we ? '#f9d8d5' : '#efe7d6'}"/>` +
+            `<text x="${x + 31}" y="63" font-size="12" font-weight="800" text-anchor="middle" fill="${we ? '#c0392b' : '#4a3d2d'}">${d[0]}</text>` +
+            d[1].map((item, k) => {
+              const y = 80 + k * 48;
+              return `<rect x="${x + 5}" y="${y}" width="52" height="38" rx="6" fill="${we ? '#fff7e6' : '#f4f8fc'}" stroke="${we ? '#e5c17b' : '#c6d8ea'}" stroke-width="1.2"/>` +
+                `<text x="${x + 31}" y="${y + 23}" font-size="${item.length > 3 ? 11.2 : 12.5}" font-weight="700" text-anchor="middle" fill="#2c3e50">${item}</text>`;
+            }).join('');
+        }).join('')
+      );
+    },
+    oct: () => cal('十月行事曆', 2025, 10, { 25: '運動會' }, { badges: { 10: '甲' } }),
   };
 })();
 

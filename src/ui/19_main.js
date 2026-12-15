@@ -183,6 +183,8 @@ const G = {
     (G.state.flags[t + "Joined"] = 1),
     Music.motif(t),
     Engine.refreshParty());
+   const s = Engine.findEnt && Engine.findEnt((e) => "npc" === e.kind && e.id === t);
+   s && Engine.removeEnt(s);
   },
   leave(t) {
    G.state.party = G.state.party.filter((e) => e !== t);
@@ -1384,7 +1386,7 @@ const G = {
     t >= 3 &&
      ((a.ch = 3), (a.shards = 2), (a.map = "field"), (a.x = 13), (a.y = 12), F(["seen_c2_intro", "done_harborIntro", "c2_yan", "c2_cloth", "c2_craft", "c2_basket", "seen_c2_s_yan2", "c2_soup", "done_streetLab", "demoOpen", "done_boss2", "yanJoined"]), a.party.push("yan"), (a.items.core = 2), (a.gold = 200)),
     t >= 4 &&
-     ((a.ch = 4), (a.shards = 3), (a.map = "lantern"), (a.x = 14), (a.y = 11), F(["c3_li_meet", "c3_bunun", "c3_tao", "c3_rukai", "liJoined", "done_fieldLab", "noonOpen", "done_boss3", "dex_tao", "dex_bunun", "dex_rukai"]), a.party.push("li"), (a.items.core = 3), (a.gold = 260)),
+     ((a.ch = 4), (a.shards = 3), (a.map = "lantern"), (a.x = 14), (a.y = 11), F(["c3_li_meet", "c3_bunun", "c3_tao", "c3_rukai", "c3_li_fixed", "liJoined", "done_fieldLab", "noonOpen", "done_boss3", "dex_tao", "dex_bunun", "dex_rukai"]), a.party.push("li"), (a.items.core = 3), (a.gold = 260)),
     t >= 5 &&
      ((a.ch = 5), (a.shards = 4), (a.map = "city"), (a.x = 13), (a.y = 10), F(["c4_deng", "c4_keeper", "c4_murals", "done_festLab", "c4_taken", "nightOpen", "done_puzzle1", "done_puzzle2", "done_puzzle3", "dengBack", "done_boss4", "dengJoined"].concat(MURAL_ORDER.map((k) => "dex_" + k))), a.party.push("deng"), (a.learned.deng = ["thousand"]), (a.items.core = 4), (a.gold = 320)),
     (a.core = KE[t] || 36),
